@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced RAG POC - Query Interface</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent: #38bdf8;
+            --accent-hover: #0284c7;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .input-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: #0f172a;
+            color: var(--text-main);
+            font-size: 1rem;
+        }
+
+        button {
+            background-color: var(--accent);
+            color: #0f172a;
+            font-weight: 600;
+            border: none;
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--accent-hover);
+        }
+
+        button.mic-btn {
+            background-color: #334155;
+            color: var(--text-main);
+        }
+
+        button.mic-btn.recording {
+            background-color: #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        .response-box {
+            display: none;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+
+        }
+
+        .badge.structured {
+            background-color: #0369a1;
+            color: #e0f2fe;
+        }
+
+        .badge.semantic {
+            background-color: #047857;
+            color: #d1fae5;
+        }
+
+        pre {
+            background-color: #0f172a;
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            color: #38bdf8;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Advanced RAG System</h1>
+            <p class="subtitle">Natural Language & Voice Query Engine (SQL Server + Chroma)</p>
+        </header>
+
+        <div class="card">
+            <div class="input-group">
+                <input type="text" id="queryInput" placeholder="e.g. Find me the product with highest sales in northern region..." />
+                <button id="micBtn" class="mic-btn" title="Click to record voice">🎤</button>
+                <button id="submitBtn">Search</button>
+            </div>
+            <div id="statusMsg" style="color: var(--text-muted); font-size: 0.9rem;"></div>
+        </div>
+
+        <div id="responseBox" class="card response-box">
+            <h2>Result</h2>
+            <div>
+                <strong>Intent Path:</strong> <span id="intentBadge" class="badge"></span>
+                <span id="execTime" style="float: right; color: var(--text-muted); font-size: 0.85rem;"></span>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Answer</h3>
+            <p id="answerText" style="line-height: 1.6; font-size: 1.1rem; color: #f1f5f9;"></p>
+
+            <div id="sqlContainer" style="display: none;">
+                <h3>Generated SQL Query</h3>
+                <pre><code id="sqlCode"></code></pre>
+            </div>
+
+            <h3>Retrieved Data</h3>
+            <pre><code id="rawData"></code></pre>
+        </div>
+    </div>
+
+    <script src="recorder.js"></script>
+</body>
+</html>

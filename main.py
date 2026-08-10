@@ -1,0 +1,124 @@
+"""
+FastAPI application main entry point for Advanced RAG pipeline.
+Wires together Intent Routing, NL2SQL, Semantic Vector Search, and Speech-to-Text.
+"""
+
+import time
+import logging
+from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
+
+from api_models import QueryRequest, QueryResponse, TranscribeResponse, HealthResponse, IntentType
+from services.intent_router import IntentRouter
+from services.nl2sql_service import NL2SQLService
+from services.semantic_search_service import SemanticSearchService
+from services.speech_to_text_service import SpeechToTextService
+from services.llm_client import get_llm
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("main")
+
+app = FastAPI(
+    title="Advanced RAG POC API",
+    description="Natural language retrieval engine over SQL Server 2022 and Chroma vector store",
+    version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Initialize service instances
+intent_router = IntentRouter()
+nl2sql_service = NL2SQLService()
+semantic_search_service = SemanticSearchService()
+stt_service = SpeechToTextService()
+synthesis_llm = get_llm(temperature=0.3, reasoning_effort="low")
+
+
+@app.get("/health", response_model=HealthResponse)
+async def health_check():
+    """Health check endpoint for API and service availability."""
+    return HealthResponse(
+        status="ok",
+        database="configured (SQL Server 2022)",
+        vector_store="configured (ChromaDB)"
+    )
+
+
+@app.post("/query", response_model=QueryResponse)
+async def process_query(request: QueryRequest):
+    """Process natural language query through intent router -> retrieval -> response synthesis."""
+    start_time = time.time()
+    query_str = request.query.strip()
+
+    if not query_str:
+        raise HTTPException(status_code=400, detail="Query string cannot be empty.")
+
+    logger.info(f"Incoming query request: '{query_str}'")
+
+    # 1. Route intent
+    intent = intent_router.route(query_str)
+    generated_sql = None
+    results = []
+
+    # 2. Execute retrieval path
+    if intent == IntentType.STRUCTURED:
+        try:
+            generated_sql, results = nl2sql_service.generate_and_execute(query_str)
+        except Exception as e:
+            logger.error(f"NL2SQL execution error: {e}")
+            results = [{"error": str(e)}]
+    else:
+        try:
+            results = semantic_search_service.search(query_str, top_k=3)
+        except Exception as e:
+            logger.error(f"Semantic search execution error: {e}")
+            results = [{"error": str(e)}]
+
+    # 3. Synthesize natural language answer via Groq LLM
+    synthesis_prompt = (
+        f"You are a helpful business intelligence assistant.\n"
+        f"User Query: {query_str}\n"
+        f"Retrieved Data ({intent.value} path): {results}\n\n"
+        f"Provide a clear, concise, plain-language answer summarizing the findings for the user."
+    )
+    synthesis_response = synthesis_llm.invoke(synthesis_prompt)
+    answer = synthesis_response.content.strip()
+
+    elapsed_ms = (time.time() - start_time) * 1000.0
+
+    return QueryResponse(
+        query=query_str,
+        intent=intent,
+        generated_sql=generated_sql,
+        results=results,
+        answer=answer,
+        execution_time_ms=round(elapsed_ms, 2)
+    )
+
+
+@app.post("/transcribe", response_model=TranscribeResponse)
+async def transcribe_audio(file: UploadFile = File(...)):
+    """Transcribe audio file (WAV/MP3/WEBM) into text via faster-whisper."""
+    try:
+        audio_bytes = await file.read()
+        text, lang, duration = stt_service.transcribe_audio_bytes(audio_bytes)
+        return TranscribeResponse(
+            text=text,
+            language=lang,
+            duration=round(duration, 2)
+        )
+    except Exception as e:
+        logger.error(f"Audio transcription error: {e}")
+        raise HTTPException(status_code=500, detail=f"Audio transcription failed: {str(e)}")
+
+
+if __name__ == "__main__":
+    import uvicorn
+    from config import settings
+    uvicorn.run("main:app", host=settings.API_HOST, port=settings.API_PORT, reload=True)
