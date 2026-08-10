@@ -16,8 +16,11 @@
 - Created [data/index_chroma.py](file:///d:/Workspace/AdvRAG/data/index_chroma.py) and indexed product catalog into ChromaDB using `BAAI/bge-base-en-v1.5`.
 - Verified classification accuracy and similarity search precision via [test_phase2.py](file:///d:/Workspace/AdvRAG/test_phase2.py).
 
-## Phase 3: Speech-to-Text Integration
-- Wire `faster-whisper` (`small` model) for audio byte transcription.
+## Phase 3: Speech-to-Text Integration (Completed)
+- Integrated `faster-whisper` (`small` model) in `services/speech_to_text_service.py`.
+- Wrapped audio transcription with `asyncio.to_thread` for non-blocking execution under FastAPI.
+- Built `/transcribe` and `/query_audio` voice-to-RAG endpoints in `main.py`.
+- Verified audio byte processing, transcription, intent routing, and answer synthesis via [test_phase3.py](file:///d:/Workspace/AdvRAG/test_phase3.py).
 
 ## Phase 4: FastAPI Backend Integration
 - Wire `/query`, `/transcribe`, and `/health` endpoints in `main.py`.

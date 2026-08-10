@@ -37,6 +37,17 @@ class TranscribeResponse(BaseModel):
     duration: float = Field(..., description="Audio duration in seconds")
 
 
+class AudioQueryResponse(BaseModel):
+    transcribed_text: str = Field(..., description="Transcribed speech text from audio")
+    language: str = Field(..., description="Detected audio language")
+    audio_duration_seconds: float = Field(..., description="Audio duration in seconds")
+    intent: IntentType = Field(..., description="Classified intent (structured vs semantic)")
+    generated_sql: Optional[str] = Field(None, description="Generated SQL statement if structured path")
+    results: List[Dict[str, Any]] = Field(default_factory=list, description="Raw retrieved records")
+    answer: str = Field(..., description="Plain language synthesized answer")
+    execution_time_ms: float = Field(..., description="Total pipeline execution duration in milliseconds")
+
+
 class HealthResponse(BaseModel):
     status: str = "ok"
     database: str = "unknown"

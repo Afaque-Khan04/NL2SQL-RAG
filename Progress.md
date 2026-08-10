@@ -88,6 +88,17 @@ d:\Workspace\AdvRAG\
 - **End-to-End Pipeline Verification (`test_pipeline.py`):**
   - Tested `process_query` endpoint combining Intent Router, SQL Server / Chroma retrieval, and plain-language Groq answer synthesis.
 
+### Phase 3: Speech-to-Text & Voice RAG Pipeline Integration
+- **Local Whisper Engine (`services/speech_to_text_service.py`):**
+  - Implemented local STT transcription using `faster-whisper` (`small` model).
+  - Uses bundled PyAV audio decoders (zero system `ffmpeg` installation needed).
+- **Async Execution & FastAPI Integration (`main.py`):**
+  - Wrapped audio transcription using `asyncio.to_thread` for non-blocking execution under FastAPI event loops.
+  - Implemented `/transcribe` endpoint for raw audio transcription.
+  - Implemented `/query_audio` endpoint providing integrated voice pipeline: Audio Upload $\rightarrow$ STT Transcribe $\rightarrow$ Intent Routing $\rightarrow$ DB/Vector Retrieval $\rightarrow$ Groq Answer Synthesis.
+- **Verification (`test_phase3.py`):**
+  - Verified audio stream transcription, language detection, duration calculation, and integrated `/query_audio` voice pipeline response.
+
 ---
 
 ## 3. Key Technical Methods & Rationale

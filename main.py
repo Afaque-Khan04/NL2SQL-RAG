@@ -3,6 +3,7 @@ FastAPI application main entry point for Advanced RAG pipeline.
 Wires together Intent Routing, NL2SQL, Semantic Vector Search, and Speech-to-Text.
 """
 
+import asyncio
 import time
 import logging
 # pyrefly: ignore [missing-import]
@@ -10,7 +11,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 # pyrefly: ignore [missing-import]
 from fastapi.middleware.cors import CORSMiddleware
 
-from api_models import QueryRequest, QueryResponse, TranscribeResponse, HealthResponse, IntentType
+from api_models import QueryRequest, QueryResponse, TranscribeResponse, AudioQueryResponse, HealthResponse, IntentType
 from services.intent_router import IntentRouter
 from services.nl2sql_service import NL2SQLService
 from services.semantic_search_service import SemanticSearchService
@@ -22,7 +23,7 @@ logger = logging.getLogger("main")
 
 app = FastAPI(
     title="Advanced RAG POC API",
-    description="Natural language retrieval engine over SQL Server 2022 and Chroma vector store",
+    description="Natural language and voice retrieval engine over SQL Server 2022 and Chroma vector store",
     version="1.0.0"
 )
 
@@ -106,10 +107,12 @@ async def process_query(request: QueryRequest):
 
 @app.post("/transcribe", response_model=TranscribeResponse)
 async def transcribe_audio(file: UploadFile = File(...)):
-    """Transcribe audio file (WAV/MP3/WEBM) into text via faster-whisper."""
+    """Transcribe audio file (WAV/MP3/WEBM) into text via faster-whisper (non-blocking)."""
     try:
         audio_bytes = await file.read()
-        text, lang, duration = stt_service.transcribe_audio_bytes(audio_bytes)
+        if not audio_bytes:
+            raise HTTPException(status_code=400, detail="Empty audio file provided.")
+        text, lang, duration = await asyncio.to_thread(stt_service.transcribe_audio_bytes, audio_bytes)
         return TranscribeResponse(
             text=text,
             language=lang,
@@ -118,6 +121,43 @@ async def transcribe_audio(file: UploadFile = File(...)):
     except Exception as e:
         logger.error(f"Audio transcription error: {e}")
         raise HTTPException(status_code=500, detail=f"Audio transcription failed: {str(e)}")
+
+
+@app.post("/query_audio", response_model=AudioQueryResponse)
+async def process_audio_query(file: UploadFile = File(...)):
+    """Integrated voice pipeline: Audio Upload -> STT -> Intent Routing -> Retrieval -> Groq Synthesis."""
+    start_time = time.time()
+    try:
+        audio_bytes = await file.read()
+        if not audio_bytes:
+            raise HTTPException(status_code=400, detail="Empty audio file provided.")
+
+        # 1. Transcribe audio to text asynchronously
+        transcribed_text, lang, duration = await asyncio.to_thread(stt_service.transcribe_audio_bytes, audio_bytes)
+        if not transcribed_text.strip():
+            raise HTTPException(status_code=400, detail="No speech detected in audio file.")
+
+        # 2. Execute natural language query pipeline
+        query_req = QueryRequest(query=transcribed_text)
+        query_resp = await process_query(query_req)
+
+        elapsed_ms = (time.time() - start_time) * 1000.0
+
+        return AudioQueryResponse(
+            transcribed_text=transcribed_text,
+            language=lang,
+            audio_duration_seconds=round(duration, 2),
+            intent=query_resp.intent,
+            generated_sql=query_resp.generated_sql,
+            results=query_resp.results,
+            answer=query_resp.answer,
+            execution_time_ms=round(elapsed_ms, 2)
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Voice query pipeline error: {e}")
+        raise HTTPException(status_code=500, detail=f"Voice query processing failed: {str(e)}")
 
 
 if __name__ == "__main__":
