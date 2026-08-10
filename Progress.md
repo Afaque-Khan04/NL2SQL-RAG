@@ -133,6 +133,8 @@ d:\Workspace\AdvRAG\
 | Method / Design Pattern | Implementation Detail | Rationale |
 | :--- | :--- | :--- |
 | **Universal Schema Introspection** | Runtime `SQLAlchemy Inspector` (`inspect(engine).get_table_names()`, `get_columns()`, `get_foreign_keys()`). | Eliminates hardcoded table schemas. System adapts to any SQL Server database, table structure, or column schema dynamically. |
+| **Strict Ordering Rules** | Prompt enforcement of `ORDER BY <column> DESC / ASC` matching user request. | Guarantees T-SQL queries and raw dataset outputs maintain exact user-requested ranking. |
+| **Transparent Synthesis** | `synthesis_prompt` top-K sampling with explicit record count statement. | Prevents LLM context overflow while giving plain-language summaries and displaying total record count transparently. |
 | **Dual-Path Retrieval** | `IntentRouter` splits queries into `STRUCTURED` (SQL) vs `SEMANTIC` (Vector). | Single vector search fails on precise aggregations/joins; SQL alone fails on vague descriptive queries. |
 | **Defense-in-Depth Safety** | Code-level `sql_guard.py` + DB-level `db_datareader` login. | Dual-layer protection guarantees natural language queries cannot modify or drop data. |
 | **Local Embeddings** | `sentence-transformers` (`BAAI/bge-base-en-v1.5`) | Free, local, zero latency external API dependency for embeddings. |

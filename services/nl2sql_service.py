@@ -22,7 +22,8 @@ Given the dynamic database schema below, generate a single, valid, read-only T-S
 T-SQL Generation Rules:
 - Return ONLY the raw SQL statement. Do NOT use markdown code formatting (no ```sql), no explanation, no comments.
 - Use T-SQL syntax (e.g. `TOP N` instead of `LIMIT N`).
-- For text/string filtering, use flexible case-insensitive wildcard matching (e.g. `column_name LIKE '%search_term%'`).
+- Pay STRICT attention to sorting instructions: If the user requests 'order by X DESC' or 'highest first', include `ORDER BY <column_or_alias> DESC`. If 'order by X ASC' or 'lowest first', include `ORDER BY <column_or_alias> ASC`.
+- For text/string filtering (e.g. region names, category names, product names), ALWAYS use case-insensitive wildcard matching with LIKE (e.g. `r.name LIKE '%Eastern%'` or `r.name LIKE '%Central%'`). NEVER use exact string equality (`= 'Eastern Region'`).
 - Join tables appropriately using foreign key relationships defined in the schema.
 - Use meaningful aliases and include proper `GROUP BY` when using aggregate functions (`SUM`, `AVG`, `COUNT`, `MAX`, `MIN`).
 

@@ -98,11 +98,17 @@ async def process_query(request: QueryRequest):
             results = [{"error": str(e)}]
 
     # 3. Synthesize natural language answer via Groq LLM
+    total_records = len(results)
+    sample_data = results[:20] if total_records > 20 else results
     synthesis_prompt = (
         f"You are a helpful business intelligence assistant.\n"
         f"User Query: {query_str}\n"
-        f"Retrieved Data ({intent.value} path): {results}\n\n"
-        f"Provide a clear, concise, plain-language answer summarizing the findings for the user."
+        f"Total Retrieved Records Count: {total_records}\n"
+        f"Retrieved Data ({intent.value} path, sample/top items): {sample_data}\n\n"
+        f"Synthesis Rules:\n"
+        f"1. Strictly maintain the exact ranking/sorting order present in the retrieved data (e.g. highest to lowest if DESC).\n"
+        f"2. Summarize key insights clearly in plain language using markdown bullets or tables.\n"
+        f"3. If total records > 10, highlight the top 10 items in your answer and explicitly state the total count (e.g., 'Showing top 10 out of {total_records} total records retrieved; full dataset viewable below').\n"
     )
     synthesis_response = synthesis_llm.invoke(synthesis_prompt)
     answer = synthesis_response.content.strip()
