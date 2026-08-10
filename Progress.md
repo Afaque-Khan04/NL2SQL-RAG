@@ -132,6 +132,7 @@ d:\Workspace\AdvRAG\
 
 | Method / Design Pattern | Implementation Detail | Rationale |
 | :--- | :--- | :--- |
+| **Universal Schema Introspection** | Runtime `SQLAlchemy Inspector` (`inspect(engine).get_table_names()`, `get_columns()`, `get_foreign_keys()`). | Eliminates hardcoded table schemas. System adapts to any SQL Server database, table structure, or column schema dynamically. |
 | **Dual-Path Retrieval** | `IntentRouter` splits queries into `STRUCTURED` (SQL) vs `SEMANTIC` (Vector). | Single vector search fails on precise aggregations/joins; SQL alone fails on vague descriptive queries. |
 | **Defense-in-Depth Safety** | Code-level `sql_guard.py` + DB-level `db_datareader` login. | Dual-layer protection guarantees natural language queries cannot modify or drop data. |
 | **Local Embeddings** | `sentence-transformers` (`BAAI/bge-base-en-v1.5`) | Free, local, zero latency external API dependency for embeddings. |
