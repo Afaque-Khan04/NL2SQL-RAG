@@ -20,6 +20,7 @@ class SemanticSearchService:
     @property
     def collection(self):
         if self._collection is None:
+            # pyrefly: ignore [missing-import]
             import chromadb
             logger.info(f"Initializing ChromaDB client at: {settings.CHROMA_PERSIST_DIRECTORY}")
             self._chroma_client = chromadb.PersistentClient(path=settings.CHROMA_PERSIST_DIRECTORY)

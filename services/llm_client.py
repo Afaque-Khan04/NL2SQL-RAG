@@ -5,6 +5,7 @@ Model: openai/gpt-oss-120b
 
 import logging
 from typing import Optional
+# pyrefly: ignore [missing-import]
 from langchain_groq import ChatGroq
 from config import settings
 
