@@ -22,8 +22,11 @@
 - Built `/transcribe` and `/query_audio` voice-to-RAG endpoints in `main.py`.
 - Verified audio byte processing, transcription, intent routing, and answer synthesis via [test_phase3.py](file:///d:/Workspace/AdvRAG/test_phase3.py).
 
-## Phase 4: FastAPI Backend Integration
-- Wire `/query`, `/transcribe`, and `/health` endpoints in `main.py`.
+## Phase 4: FastAPI Backend Integration (Completed)
+- Mounted static file directory and root HTML home route (`GET /`) serving demo Web UI.
+- Implemented `/health`, `/query`, `/transcribe`, and `/query_audio` endpoints in `main.py`.
+- Enforced input validation, error handling, CORS headers, and async thread execution.
+- Verified all endpoints and error cases via automated suite [test_phase4.py](file:///d:/Workspace/AdvRAG/test_phase4.py).
 
 ## Phase 5: Streamlit Frontend & Voice Interface
 - Implement Streamlit UI with `streamlit-mic-recorder` component.

@@ -10,6 +10,10 @@ import logging
 from fastapi import FastAPI, HTTPException, UploadFile, File
 # pyrefly: ignore [missing-import]
 from fastapi.middleware.cors import CORSMiddleware
+# pyrefly: ignore [missing-import]
+from fastapi.staticfiles import StaticFiles
+# pyrefly: ignore [missing-import]
+from fastapi.responses import FileResponse
 
 from api_models import QueryRequest, QueryResponse, TranscribeResponse, AudioQueryResponse, HealthResponse, IntentType
 from services.intent_router import IntentRouter
@@ -34,6 +38,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount static folder for web UI assets
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def serve_index():
+    """Serve demo Web UI home page."""
+    return FileResponse("static/index.html")
+
 
 # Initialize service instances
 intent_router = IntentRouter()
