@@ -5,7 +5,9 @@ Wires together Intent Routing, NL2SQL, Semantic Vector Search, and Speech-to-Tex
 
 import time
 import logging
+# pyrefly: ignore [missing-import]
 from fastapi import FastAPI, HTTPException, UploadFile, File
+# pyrefly: ignore [missing-import]
 from fastapi.middleware.cors import CORSMiddleware
 
 from api_models import QueryRequest, QueryResponse, TranscribeResponse, HealthResponse, IntentType
@@ -119,6 +121,7 @@ async def transcribe_audio(file: UploadFile = File(...)):
 
 
 if __name__ == "__main__":
+    # pyrefly: ignore [missing-import]
     import uvicorn
     from config import settings
     uvicorn.run("main:app", host=settings.API_HOST, port=settings.API_PORT, reload=True)

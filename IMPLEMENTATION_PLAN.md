@@ -10,9 +10,11 @@
 - Test T-SQL dialect quirks and join generation across `regions`, `categories`, `products`, `sales`.
 - Validate SQL Guard validation rules.
 
-## Phase 2: Intent Router & Semantic Vector Search
-- Implement and benchmark `IntentRouter` using Groq `openai/gpt-oss-120b`.
-- Index product descriptions into Chroma using `BAAI/bge-base-en-v1.5`.
+## Phase 2: Intent Router & Semantic Vector Search (Completed)
+- Configured `.env` and `.env.example` with `GROQ_API_KEY` settings bound to `config.py`.
+- Implemented `IntentRouter` using Groq `openai/gpt-oss-120b` with deterministic heuristic fallback.
+- Created [data/index_chroma.py](file:///d:/Workspace/AdvRAG/data/index_chroma.py) and indexed product catalog into ChromaDB using `BAAI/bge-base-en-v1.5`.
+- Verified classification accuracy and similarity search precision via [test_phase2.py](file:///d:/Workspace/AdvRAG/test_phase2.py).
 
 ## Phase 3: Speech-to-Text Integration
 - Wire `faster-whisper` (`small` model) for audio byte transcription.

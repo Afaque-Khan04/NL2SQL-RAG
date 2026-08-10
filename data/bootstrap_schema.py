@@ -10,6 +10,7 @@ from pathlib import Path
 # Add project root directory to sys.path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+# pyrefly: ignore [missing-import]
 from sqlalchemy import create_engine
 from config import settings
 from db.models import Base

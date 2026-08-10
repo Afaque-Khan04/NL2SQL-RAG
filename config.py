@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     # Groq LLM Settings
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-120b"
-    LLM_REASONING_EFFORT: str = "low"
+    LLM_REASONING_EFFORT: str = "medium"
 
     # Embedding & Vector Store Settings
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-base-en-v1.5"
