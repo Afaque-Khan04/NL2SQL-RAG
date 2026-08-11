@@ -20,10 +20,19 @@ class Settings(BaseSettings):
     SQL_SERVER_READONLY_USER: str = "rag_readonly"
     SQL_SERVER_READONLY_PASSWORD: str = "ReadOnlyPassword123!"
 
-    # Groq LLM Settings
-    GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    # Multi-Provider LLM Settings
+    LLM_PROVIDER: str = "groq"  # Options: groq, openrouter, nvidia_nim, openai, custom_openai
+    LLM_MODEL: str = "openai/gpt-oss-120b"
     LLM_REASONING_EFFORT: str = "medium"
+    LLM_API_KEY: str = ""
+    LLM_BASE_URL: str = ""
+
+    # Provider-Specific API Key Fallbacks
+    GROQ_API_KEY: str = ""
+    OPENROUTER_API_KEY: str = ""
+    NVIDIA_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
 
     # Embedding & Vector Store Settings
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-base-en-v1.5"
@@ -71,6 +80,23 @@ class Settings(BaseSettings):
             f"@{self.SQL_SERVER_HOST}/{self.SQL_SERVER_DB}"
             f"?driver={driver_str}&TrustServerCertificate=yes"
         )
+
+    @property
+    def effective_llm_api_key(self) -> str:
+        """Resolve API key based on LLM_PROVIDER or LLM_API_KEY override."""
+        if self.LLM_API_KEY:
+            return self.LLM_API_KEY
+
+        provider = self.LLM_PROVIDER.lower()
+        if provider == "groq":
+            return self.GROQ_API_KEY or self.LLM_API_KEY
+        elif provider == "openrouter":
+            return self.OPENROUTER_API_KEY
+        elif provider == "nvidia_nim":
+            return self.NVIDIA_API_KEY
+        elif provider == "openai":
+            return self.OPENAI_API_KEY
+        return self.LLM_API_KEY or "placeholder_key"
 
 
 settings = Settings()
