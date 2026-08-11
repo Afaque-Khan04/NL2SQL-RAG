@@ -49,7 +49,7 @@ class Region(Base):
 
     # Relationships
     sales: Mapped[List["Sale"]] = relationship(
-        "Sale", back_populates="region", cascade="all, delete-orphan"
+        "Sale", back_populates="region", passive_deletes=True
     )
 
     def __repr__(self) -> str:
@@ -66,7 +66,7 @@ class Category(Base):
 
     # Relationships
     products: Mapped[List["Product"]] = relationship(
-        "Product", back_populates="category", cascade="all, delete-orphan"
+        "Product", back_populates="category", passive_deletes=True
     )
 
     def __repr__(self) -> str:
@@ -95,7 +95,7 @@ class Product(Base):
     # Relationships
     category: Mapped["Category"] = relationship("Category", back_populates="products")
     sales: Mapped[List["Sale"]] = relationship(
-        "Sale", back_populates="product", cascade="all, delete-orphan"
+        "Sale", back_populates="product", passive_deletes=True
     )
 
     def __repr__(self) -> str:

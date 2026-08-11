@@ -25,7 +25,8 @@ class SemanticSearchService:
             logger.info(f"Initializing ChromaDB client at: {settings.CHROMA_PERSIST_DIRECTORY}")
             self._chroma_client = chromadb.PersistentClient(path=settings.CHROMA_PERSIST_DIRECTORY)
             self._collection = self._chroma_client.get_or_create_collection(
-                name=settings.CHROMA_COLLECTION_NAME
+                name=settings.CHROMA_COLLECTION_NAME,
+                metadata={"hnsw:space": "cosine"}
             )
         return self._collection
 

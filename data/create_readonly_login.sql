@@ -5,6 +5,8 @@ USE [AdvRAG_DB];
 GO
 
 -- 1. Create SQL Server Login at instance level if not exists
+-- Note: CHECK_POLICY = OFF is used for POC convenience to avoid password expiration errors.
+-- For production deployments, set CHECK_POLICY = ON and enforce password complexity.
 IF NOT EXISTS (SELECT * FROM sys.server_principals WHERE name = 'rag_readonly')
 BEGIN
     CREATE LOGIN [rag_readonly] WITH PASSWORD = 'ReadOnlyPassword123!', CHECK_POLICY = OFF;
