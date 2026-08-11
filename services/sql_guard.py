@@ -12,7 +12,7 @@ logger = logging.getLogger("sql_guard")
 FORBIDDEN_KEYWORDS = [
     "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE",
     "CREATE", "GRANT", "REVOKE", "EXEC", "EXECUTE", "MERGE",
-    "XP_CMDSHELL", "SHUTDOWN", "DATABASE", "TABLE"
+    "XP_CMDSHELL", "SHUTDOWN"
 ]
 
 FORBIDDEN_PATTERN = re.compile(
@@ -41,7 +41,7 @@ def validate_sql_query(sql_query: str) -> str:
     if not sql_query or not sql_query.strip():
         raise SQLGuardValidationError("Empty SQL query provided.")
 
-    cleaned_sql = sql_query.strip().rstrip(";")
+    cleaned_sql = sql_query.strip()
 
     # Strip markdown code fencing if present
     if cleaned_sql.startswith("```sql"):
@@ -50,6 +50,12 @@ def validate_sql_query(sql_query: str) -> str:
         cleaned_sql = cleaned_sql[3:].strip()
     if cleaned_sql.endswith("```"):
         cleaned_sql = cleaned_sql[:-3].strip()
+
+    cleaned_sql = cleaned_sql.strip().rstrip(";")
+
+    # Check for embedded semicolons (statement chaining)
+    if ";" in cleaned_sql:
+        raise SQLGuardValidationError("Query safety violation: Multiple statements or embedded semicolons are not allowed.")
 
     # Must start with SELECT or WITH
     upper_sql = cleaned_sql.upper()

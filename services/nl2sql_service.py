@@ -7,6 +7,7 @@ and uses Groq LLM to generate accurate T-SQL queries validated via sql_guard.
 import logging
 from typing import Any, Dict, List, Tuple
 
+# pyrefly: ignore [missing-import]
 from sqlalchemy import create_engine, text, inspect
 from config import settings
 from services.sql_guard import validate_sql_query
@@ -102,15 +103,8 @@ class NL2SQLService:
             response = self.llm.invoke(prompt)
             raw_sql = response.content.strip()
         except Exception as e:
-            logger.warning(f"Groq LLM SQL generation error ({e}). Using pattern fallback.")
-            raw_sql = (
-                "SELECT TOP 10 p.name AS product_name, r.name AS region_name, SUM(s.total_amount) AS total_revenue "
-                "FROM sales s "
-                "JOIN products p ON s.product_id = p.id "
-                "JOIN regions r ON s.region_id = r.id "
-                "GROUP BY p.name, r.name "
-                "ORDER BY total_revenue DESC"
-            )
+            logger.error(f"Groq LLM T-SQL generation error: {e}")
+            raise RuntimeError(f"Failed to generate T-SQL query via LLM: {e}") from e
 
         validated_sql = validate_sql_query(raw_sql)
         results = self.execute_raw_sql(validated_sql)

@@ -78,26 +78,31 @@ async def process_query(request: QueryRequest):
 
     logger.info(f"Incoming query request: '{query_str}'")
 
-    # 1. Route intent
-    intent = intent_router.route(query_str)
+    # 1. Route intent (non-blocking)
+    try:
+        intent = await asyncio.to_thread(intent_router.route, query_str)
+    except Exception as e:
+        logger.error(f"Intent routing error: {e}")
+        raise HTTPException(status_code=500, detail=f"Intent routing failed: {str(e)}")
+
     generated_sql = None
     results = []
 
-    # 2. Execute retrieval path
+    # 2. Execute retrieval path (non-blocking)
     if intent == IntentType.STRUCTURED:
         try:
-            generated_sql, results = nl2sql_service.generate_and_execute(query_str)
+            generated_sql, results = await asyncio.to_thread(nl2sql_service.generate_and_execute, query_str)
         except Exception as e:
             logger.error(f"NL2SQL execution error: {e}")
-            results = [{"error": str(e)}]
+            raise HTTPException(status_code=500, detail=f"Structured retrieval error: {str(e)}")
     else:
         try:
-            results = semantic_search_service.search(query_str, top_k=3)
+            results = await asyncio.to_thread(semantic_search_service.search, query_str, 3)
         except Exception as e:
             logger.error(f"Semantic search execution error: {e}")
-            results = [{"error": str(e)}]
+            raise HTTPException(status_code=500, detail=f"Semantic retrieval error: {str(e)}")
 
-    # 3. Synthesize natural language answer via Groq LLM
+    # 3. Synthesize natural language answer via Groq LLM (non-blocking)
     total_records = len(results)
     sample_data = results[:20] if total_records > 20 else results
     synthesis_prompt = (
@@ -110,8 +115,12 @@ async def process_query(request: QueryRequest):
         f"2. Summarize key insights clearly in plain language using markdown bullets or tables.\n"
         f"3. If total records > 10, highlight the top 10 items in your answer and explicitly state the total count (e.g., 'Showing top 10 out of {total_records} total records retrieved; full dataset viewable below').\n"
     )
-    synthesis_response = synthesis_llm.invoke(synthesis_prompt)
-    answer = synthesis_response.content.strip()
+    try:
+        synthesis_response = await asyncio.to_thread(synthesis_llm.invoke, synthesis_prompt)
+        answer = synthesis_response.content.strip()
+    except Exception as e:
+        logger.error(f"LLM synthesis error: {e}")
+        raise HTTPException(status_code=500, detail=f"Response synthesis failed: {str(e)}")
 
     elapsed_ms = (time.time() - start_time) * 1000.0
 
