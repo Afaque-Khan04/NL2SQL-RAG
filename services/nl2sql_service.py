@@ -33,12 +33,14 @@ User Query: "{query}"
 Generated T-SQL Query:"""
 
 
+_GLOBAL_SCHEMA_CACHE = None
+
+
 class NL2SQLService:
     def __init__(self):
         # Read-only database engine for safety
-        self.engine = create_engine(settings.readonly_database_url)
+        self.engine = create_engine(settings.readonly_database_url, pool_pre_ping=True)
         self._llm = None
-        self._schema_cache = None
 
     @property
     def llm(self):
@@ -48,34 +50,36 @@ class NL2SQLService:
 
     def get_dynamic_schema_context(self) -> str:
         """Universally introspect all tables, columns, types, and foreign keys at runtime."""
-        if self._schema_cache:
-            return self._schema_cache
+        global _GLOBAL_SCHEMA_CACHE
+        if _GLOBAL_SCHEMA_CACHE:
+            return _GLOBAL_SCHEMA_CACHE
 
         logger.info("Universally introspecting database schema via SQLAlchemy Inspector...")
         try:
-            inspector = inspect(self.engine)
-            table_names = inspector.get_table_names()
+            with self.engine.connect() as conn:
+                inspector = inspect(conn)
+                table_names = inspector.get_table_names()
 
-            lines = ["Connected Database Schema (Auto-Introspected):"]
+                lines = ["Connected Database Schema (Auto-Introspected):"]
 
-            for table_name in table_names:
-                lines.append(f"\nTable '{table_name}':")
-                
-                # Introspect columns
-                columns = inspector.get_columns(table_name)
-                for col in columns:
-                    pk_str = " [PRIMARY KEY]" if col.get("primary_key") else ""
-                    lines.append(f"  - Column: {col['name']} ({col['type']}){pk_str}")
+                for table_name in table_names:
+                    lines.append(f"\nTable '{table_name}':")
+                    
+                    # Introspect columns
+                    columns = inspector.get_columns(table_name)
+                    for col in columns:
+                        pk_str = " [PRIMARY KEY]" if col.get("primary_key") else ""
+                        lines.append(f"  - Column: {col['name']} ({col['type']}){pk_str}")
 
-                # Introspect foreign keys
-                fks = inspector.get_foreign_keys(table_name)
-                for fk in fks:
-                    for constrained, referred in zip(fk['constrained_columns'], fk['referred_columns']):
-                        lines.append(f"  - Foreign Key Constraint: {constrained} -> {fk['referred_table']}.{referred}")
+                    # Introspect foreign keys
+                    fks = inspector.get_foreign_keys(table_name)
+                    for fk in fks:
+                        for constrained, referred in zip(fk['constrained_columns'], fk['referred_columns']):
+                            lines.append(f"  - Foreign Key Constraint: {constrained} -> {fk['referred_table']}.{referred}")
 
-            self._schema_cache = "\n".join(lines)
+            _GLOBAL_SCHEMA_CACHE = "\n".join(lines)
             logger.info(f"Schema introspection complete. Introspected {len(table_names)} tables.")
-            return self._schema_cache
+            return _GLOBAL_SCHEMA_CACHE
         except Exception as e:
             logger.error(f"Failed to introspect schema dynamically: {e}")
             return "Tables: regions, categories, products, sales"

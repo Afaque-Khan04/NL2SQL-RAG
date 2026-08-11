@@ -1,12 +1,14 @@
 """
 Advanced RAG POC - Streamlit Interactive Web Application
-Provides Text and Voice Query interface over SQL Server 2025 and Chroma Vector Store.
+Provides Text and Voice Query interface over SQL Server 2022 and Chroma Vector Store.
 """
 
 import io
 import time
 import requests
+# pyrefly: ignore [missing-import]
 import streamlit as st
+# pyrefly: ignore [missing-import]
 from streamlit_mic_recorder import mic_recorder
 
 # Configure Streamlit Page
@@ -116,7 +118,7 @@ st.markdown("""
 with st.sidebar:
     st.image("https://img.icons8.com/isometric-line/100/38bdf8/brain.png", width=70)
     st.markdown("### Advanced RAG System")
-    st.caption("Powered by SQL Server 2025, ChromaDB & Groq Hosted LLM")
+    st.caption("Powered by SQL Server 2022, ChromaDB & Groq Hosted LLM")
 
     api_url = st.text_input("Backend API Base URL", value="http://localhost:8000", help="FastAPI backend host address")
 
@@ -263,7 +265,7 @@ if query_to_execute or audio_bytes_to_execute:
 
         with m_col3:
             st.markdown('<div class="metric-label">Data Source</div>', unsafe_allow_html=True)
-            ds_name = "SQL Server 2025" if intent_val == "STRUCTURED" else "ChromaDB Vector Store"
+            ds_name = "SQL Server 2022" if intent_val == "STRUCTURED" else "ChromaDB Vector Store"
             st.markdown(f'<div class="metric-val" style="font-size: 1.1rem; color: #f8fafc;">{ds_name}</div>', unsafe_allow_html=True)
 
         with m_col4:

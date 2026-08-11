@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-The Advanced RAG System is a natural language and voice query retrieval engine operating over relational business databases (SQL Server 2022 / 2025 Express) and qualitative vector embeddings (ChromaDB). 
+The Advanced RAG System is a natural language and voice query retrieval engine operating over relational business databases (SQL Server 2022 Express) and qualitative vector embeddings (ChromaDB). 
 
 This document records the completed project phases, file structure, architectural methods, and verification test results.
 
