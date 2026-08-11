@@ -13,6 +13,7 @@ from pathlib import Path
 # Add project root to sys.path
 sys.path.insert(0, str(Path(__file__).parent))
 
+# pyrefly: ignore [missing-import]
 from fastapi.testclient import TestClient
 from main import app
 from services.sql_guard import validate_sql_query, SQLGuardValidationError
