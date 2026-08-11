@@ -104,6 +104,82 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    const viewModeSelect = document.getElementById('viewModeSelect');
+    const tableContainer = document.getElementById('tableContainer');
+    const jsonContainer = document.getElementById('jsonContainer');
+    const tableHead = document.getElementById('tableHead');
+    const tableBody = document.getElementById('tableBody');
+
+    let currentResults = [];
+
+    if (viewModeSelect) {
+        viewModeSelect.addEventListener('change', () => {
+            renderViewMode(viewModeSelect.value);
+        });
+    }
+
+    function renderViewMode(mode) {
+        if (mode === 'json') {
+            tableContainer.style.display = 'none';
+            jsonContainer.style.display = 'block';
+        } else {
+            jsonContainer.style.display = 'none';
+            tableContainer.style.display = 'block';
+        }
+    }
+
+    function renderTable(results, intent) {
+        tableHead.innerHTML = '';
+        tableBody.innerHTML = '';
+
+        if (!results || results.length === 0) {
+            tableBody.innerHTML = '<tr><td style="padding: 0.75rem; text-align: center; color: var(--text-muted);">No records retrieved</td></tr>';
+            return;
+        }
+
+        // Prepare records list
+        let rows = [];
+        if (intent !== 'structured' && results[0] && results[0].document) {
+            rows = results.map(item => {
+                const row = { document: item.document, distance: item.distance ? Number(item.distance).toFixed(4) : 0 };
+                if (item.metadata && typeof item.metadata === 'object') {
+                    Object.assign(row, item.metadata);
+                }
+                return row;
+            });
+        } else {
+            rows = results;
+        }
+
+        // Get headers
+        const keys = Object.keys(rows[0] || {});
+        
+        // Render Table Header
+        const trHead = document.createElement('tr');
+        keys.forEach(key => {
+            const th = document.createElement('th');
+            th.style.padding = '0.75rem 1rem';
+            th.style.textAlign = 'left';
+            th.textContent = key;
+            trHead.appendChild(th);
+        });
+        tableHead.appendChild(trHead);
+
+        // Render Table Body
+        rows.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid #1e293b';
+            keys.forEach(key => {
+                const td = document.createElement('td');
+                td.style.padding = '0.75rem 1rem';
+                const val = row[key];
+                td.textContent = typeof val === 'object' ? JSON.stringify(val) : val;
+                tr.appendChild(td);
+            });
+            tableBody.appendChild(tr);
+        });
+    }
+
     function displayResults(data) {
         responseBox.style.display = 'block';
         intentBadge.textContent = data.intent;
@@ -118,6 +194,9 @@ document.addEventListener('DOMContentLoaded', () => {
             sqlContainer.style.display = 'none';
         }
 
-        rawData.textContent = JSON.stringify(data.results, null, 2);
+        currentResults = data.results || [];
+        rawData.textContent = JSON.stringify(currentResults, null, 2);
+        renderTable(currentResults, data.intent);
+        renderViewMode(viewModeSelect ? viewModeSelect.value : 'table');
     }
 });

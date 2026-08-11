@@ -287,7 +287,36 @@ if query_to_execute or audio_bytes_to_execute:
             with st.expander("🔍 View Generated T-SQL Query", expanded=True):
                 st.code(res_data["generated_sql"], language="sql")
 
-        # Raw Retrieved Records Table
+        # Raw Retrieved Records Table / JSON View
         if res_data.get("results"):
             with st.expander("📋 View Raw Retrieved Records & Metadata", expanded=False):
-                st.json(res_data["results"])
+                results_list = res_data["results"]
+
+                view_mode = st.radio(
+                    "Select View Format:",
+                    ["📊 Table View", "📄 JSON View"],
+                    horizontal=True,
+                    key="results_view_mode"
+                )
+
+                if view_mode == "📊 Table View":
+                    try:
+                        # For semantic search results, flatten metadata dictionary for cleaner table display
+                        if intent_val != "STRUCTURED" and isinstance(results_list, list) and len(results_list) > 0 and isinstance(results_list[0], dict) and "document" in results_list[0]:
+                            flat_rows = []
+                            for item in results_list:
+                                row = {
+                                    "document": item.get("document", ""),
+                                    "distance": round(item.get("distance", 0.0), 4)
+                                }
+                                meta = item.get("metadata", {})
+                                if isinstance(meta, dict):
+                                    row.update(meta)
+                                flat_rows.append(row)
+                            st.dataframe(flat_rows, use_container_width=True)
+                        else:
+                            st.dataframe(results_list, use_container_width=True)
+                    except Exception:
+                        st.json(results_list)
+                else:
+                    st.json(results_list)

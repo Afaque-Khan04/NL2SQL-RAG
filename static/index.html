@@ -166,8 +166,26 @@
                 <pre><code id="sqlCode"></code></pre>
             </div>
 
-            <h3>Retrieved Data</h3>
-            <pre><code id="rawData"></code></pre>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem;">
+                <h3 style="margin: 0;">Retrieved Data & Metadata</h3>
+                <div>
+                    <select id="viewModeSelect" style="background: #0f172a; color: var(--text-main); border: 1px solid var(--border-color); padding: 0.35rem 0.75rem; border-radius: 6px; cursor: pointer;">
+                        <option value="table">📊 Table View</option>
+                        <option value="json">📄 JSON View</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="tableContainer" style="margin-top: 1rem; overflow-x: auto;">
+                <table id="resultsTable" style="width: 100%; border-collapse: collapse; background: #0f172a; border-radius: 8px; font-size: 0.9rem; border: 1px solid var(--border-color);">
+                    <thead id="tableHead" style="background-color: #1e293b; color: var(--accent); border-bottom: 2px solid var(--border-color);"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+
+            <div id="jsonContainer" style="display: none; margin-top: 1rem;">
+                <pre><code id="rawData"></code></pre>
+            </div>
         </div>
     </div>
 

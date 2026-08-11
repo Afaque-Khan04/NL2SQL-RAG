@@ -21,7 +21,7 @@ from services.sql_guard import validate_sql_query, SQLGuardValidationError
 client = TestClient(app)
 
 # Delay in seconds between LLM-calling tests to respect Groq rate limits (8000 TPM)
-RATE_LIMIT_DELAY = 12
+RATE_LIMIT_DELAY = 15
 
 
 def rate_limit_pause(label: str = ""):

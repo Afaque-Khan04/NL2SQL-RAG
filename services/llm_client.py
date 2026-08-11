@@ -1,6 +1,7 @@
 """
 LLM Client module providing multi-provider inference via LangChain interfaces.
 Supports: Groq, OpenRouter, NVIDIA NIM, OpenAI, and custom OpenAI-compatible endpoints.
+Includes key-prefix auto-detection for seamless switching.
 """
 
 import logging
@@ -31,6 +32,15 @@ def get_llm(
     selected_provider = (provider or settings.LLM_PROVIDER).lower()
     selected_model = model or settings.LLM_MODEL or settings.GROQ_MODEL
     api_key = settings.effective_llm_api_key
+
+    # Automatic provider detection based on API Key prefix if default 'groq' is set
+    if selected_provider == "groq" and api_key:
+        if api_key.startswith("sk-or-v1-"):
+            logger.info("Detected OpenRouter API key (sk-or-v1-...). Auto-switching provider to 'openrouter'.")
+            selected_provider = "openrouter"
+        elif api_key.startswith("nvapi-"):
+            logger.info("Detected NVIDIA NIM API key (nvapi-...). Auto-switching provider to 'nvidia_nim'.")
+            selected_provider = "nvidia_nim"
 
     logger.info(f"Initializing LLM client (provider={selected_provider}, model={selected_model}, temp={temperature})")
 
