@@ -158,6 +158,7 @@ tab_text, tab_mic, tab_upload = st.tabs(["💬 Text Query", "🎙️ Live Microp
 
 query_to_execute = None
 audio_bytes_to_execute = None
+is_new_upload_trigger = False
 
 # Tab 1: Text Query Input
 with tab_text:
@@ -210,40 +211,81 @@ with tab_upload:
     )
 
     if uploaded_file is not None:
-        audio_bytes_to_execute = uploaded_file.read()
-        st.audio(audio_bytes_to_execute)
+        file_audio_bytes = uploaded_file.read()
+        st.audio(file_audio_bytes)
         if st.button("Process Uploaded Audio", type="primary"):
-            pass  # Trigger execution with current audio_bytes_to_execute
+            audio_bytes_to_execute = file_audio_bytes
+            is_new_upload_trigger = True
 
 
-# Process Execution & Results Display
-if query_to_execute or audio_bytes_to_execute:
-    st.markdown("---")
-    st.markdown("### Pipeline Execution Results")
+# Initialize Session State for preserving pipeline results across reruns (e.g. Table/JSON view toggle)
+if "pipeline_result" not in st.session_state:
+    st.session_state["pipeline_result"] = None
+if "pipeline_error" not in st.session_state:
+    st.session_state["pipeline_error"] = None
+if "last_processed_mic_id" not in st.session_state:
+    st.session_state["last_processed_mic_id"] = None
 
+# Determine execution triggers
+should_process_text = query_to_execute is not None
+
+mic_audio_id = None
+if audio_mic and isinstance(audio_mic, dict) and "bytes" in audio_mic and audio_mic["bytes"]:
+    mic_audio_id = audio_mic.get("id") or hash(audio_mic["bytes"])
+
+should_process_mic = (
+    mic_audio_id is not None 
+    and mic_audio_id != st.session_state["last_processed_mic_id"]
+)
+
+should_process_upload = is_new_upload_trigger and audio_bytes_to_execute is not None
+
+# Execute Query if a new action was triggered
+if should_process_text or should_process_mic or should_process_upload:
     with st.spinner("Processing through RAG Pipeline..."):
-        start_time = time.time()
         res_data = None
         error_msg = None
 
         try:
-            if audio_bytes_to_execute:
-                # Call /query_audio endpoint
-                files = {"file": ("voice_query.wav", audio_bytes_to_execute, "audio/wav")}
+            if should_process_mic:
+                files = {"file": ("voice_query.wav", audio_mic["bytes"], "audio/wav")}
                 r = requests.post(f"{api_url}/query_audio", files=files, timeout=45)
                 if r.status_code == 200:
                     res_data = r.json()
                 else:
                     error_msg = f"Server returned status {r.status_code}: {r.text}"
-            elif query_to_execute:
-                # Call /query endpoint
+                st.session_state["last_processed_mic_id"] = mic_audio_id
+
+            elif should_process_upload:
+                files = {"file": ("uploaded_query.wav", audio_bytes_to_execute, "audio/wav")}
+                r = requests.post(f"{api_url}/query_audio", files=files, timeout=45)
+                if r.status_code == 200:
+                    res_data = r.json()
+                else:
+                    error_msg = f"Server returned status {r.status_code}: {r.text}"
+
+            elif should_process_text:
                 r = requests.post(f"{api_url}/query", json={"query": query_to_execute}, timeout=30)
                 if r.status_code == 200:
                     res_data = r.json()
                 else:
                     error_msg = f"Server returned status {r.status_code}: {r.text}"
+                if mic_audio_id is not None:
+                    st.session_state["last_processed_mic_id"] = mic_audio_id
+
         except Exception as e:
             error_msg = f"Failed to connect to API backend: {e}"
+
+        st.session_state["pipeline_result"] = res_data
+        st.session_state["pipeline_error"] = error_msg
+
+# Process Execution & Results Display
+res_data = st.session_state["pipeline_result"]
+error_msg = st.session_state["pipeline_error"]
+
+if res_data or error_msg:
+    st.markdown("---")
+    st.markdown("### Pipeline Execution Results")
 
     if error_msg:
         st.error(error_msg)
