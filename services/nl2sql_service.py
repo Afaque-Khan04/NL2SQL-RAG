@@ -25,8 +25,10 @@ T-SQL Generation Rules:
 - Use T-SQL syntax (e.g. `TOP N` instead of `LIMIT N`).
 - Pay STRICT attention to sorting instructions: If the user requests 'order by X DESC' or 'highest first', include `ORDER BY <column_or_alias> DESC`. If 'order by X ASC' or 'lowest first', include `ORDER BY <column_or_alias> ASC`.
 - For text/string filtering (e.g. region names, category names, product names), ALWAYS use case-insensitive wildcard matching with LIKE (e.g. `r.name LIKE '%Eastern%'` or `r.name LIKE '%Central%'`). NEVER use exact string equality (`= 'Eastern Region'`).
+- Specific Column Value Mappings & Domain Rules:
+  * `employees.Gender`: Stored as single character codes 'F' (Female / Woman / Women) and 'M' (Male / Man / Men). When filtering by gender, ALWAYS include `e.Gender` in the SELECT clause and GROUP BY clause so the retrieved dataset explicitly displays the gender column. When the user asks for female or women employees, filter using `(e.Gender = 'F' OR e.Gender LIKE 'F%')`. When asking for male or men employees, filter using `(e.Gender = 'M' OR e.Gender LIKE 'M%')`.
 - Join tables appropriately using foreign key relationships defined in the schema.
-- Use meaningful aliases and include proper `GROUP BY` when using aggregate functions (`SUM`, `AVG`, `COUNT`, `MAX`, `MIN`).
+- Use meaningful aliases and include proper `GROUP BY` when using aggregate functions (`SUM`, `AVG`, `COUNT`, `MAX`, `MIN`). Include all non-aggregated SELECT columns in the `GROUP BY` clause.
 
 User Query: "{query}"
 

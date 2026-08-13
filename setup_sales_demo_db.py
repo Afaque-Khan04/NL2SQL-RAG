@@ -267,6 +267,19 @@ def load_csv_data():
             elapsed = time.time() - start
             print(f"  ✓ '{table_name}': {len(df):,} rows loaded in {elapsed:.1f}s")
 
+    # Ensure TotalPrice is computed (Quantity * Price * (1 - Discount))
+    with engine.connect() as conn:
+        zero_total_count = conn.execute(sa_text("SELECT COUNT(*) FROM sales WHERE TotalPrice = 0")).scalar()
+        if zero_total_count > 0:
+            print(f"  ⏳ Computing TotalPrice for {zero_total_count:,} sales transactions...")
+            start_update = time.time()
+            conn.execute(sa_text(
+                "UPDATE sales SET TotalPrice = ROUND(sales.Quantity * products.Price * (1.0 - sales.Discount), 2) "
+                "FROM sales JOIN products ON sales.ProductID = products.ProductID"
+            ))
+            conn.commit()
+            print(f"  ✓ TotalPrice computed in {time.time() - start_update:.1f}s")
+
     # Final verification
     print(f"\n{'='*50}")
     print("Final Row Count Verification:")

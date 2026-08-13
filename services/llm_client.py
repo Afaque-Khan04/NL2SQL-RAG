@@ -55,6 +55,7 @@ def get_llm(
             groq_api_key=api_key if api_key else "placeholder_key",
             model_name=selected_model,
             temperature=temperature,
+            max_retries=5,
             **extra_kwargs
         )
 
