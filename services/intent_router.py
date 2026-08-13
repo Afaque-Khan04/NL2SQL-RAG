@@ -55,23 +55,34 @@ class IntentRouter:
             return IntentType.SEMANTIC
 
     def route(self, query: str) -> IntentType:
-        """Classify user query into structured or semantic intent."""
-        logger.info(f"Routing intent for query: '{query}'")
+        """Classify user query into structured or semantic intent.
         
-        prompt = ROUTER_PROMPT.format(query=query)
-        try:
-            response = self.llm.invoke(prompt)
-            content = response.content.strip().lower()
+        NOTE: Currently hardcoded to STRUCTURED because the active Sales_Demo
+        dataset is purely transactional/relational with no unstructured text
+        for semantic search. Re-enable LLM-based routing below when a dataset
+        with product descriptions or similar prose is connected.
+        """
+        logger.info(f"Routing intent for query: '{query}'")
 
-            if "structured" in content:
-                logger.info("Classified intent: STRUCTURED")
-                return IntentType.STRUCTURED
-            elif "semantic" in content:
-                logger.info("Classified intent: SEMANTIC")
-                return IntentType.SEMANTIC
-            else:
-                logger.warning(f"Unclear router output '{content}', using fallback")
-                return self._fallback_route(query)
-        except Exception as e:
-            logger.warning(f"Groq LLM intent routing unavailable ({e}). Using rule-based fallback router.")
-            return self._fallback_route(query)
+        # ── Force STRUCTURED for Sales_Demo (no semantic data available) ──
+        logger.info("Classified intent: STRUCTURED (forced — Sales_Demo dataset)")
+        return IntentType.STRUCTURED
+
+        # ── Original LLM-based routing (re-enable when semantic data exists) ──
+        # prompt = ROUTER_PROMPT.format(query=query)
+        # try:
+        #     response = self.llm.invoke(prompt)
+        #     content = response.content.strip().lower()
+        #
+        #     if "structured" in content:
+        #         logger.info("Classified intent: STRUCTURED")
+        #         return IntentType.STRUCTURED
+        #     elif "semantic" in content:
+        #         logger.info("Classified intent: SEMANTIC")
+        #         return IntentType.SEMANTIC
+        #     else:
+        #         logger.warning(f"Unclear router output '{content}', using fallback")
+        #         return self._fallback_route(query)
+        # except Exception as e:
+        #     logger.warning(f"Groq LLM intent routing unavailable ({e}). Using rule-based fallback router.")
+        #     return self._fallback_route(query)

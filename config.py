@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     # Database Settings (SQL Server 2022 via pyodbc)
     SQL_SERVER_HOST: str = r".\SQLEXPRESS"
-    SQL_SERVER_DB: str = "AdvRAG_DB"
+    SQL_SERVER_DB: str = "Sales_Demo"
     SQL_SERVER_USER: str = "sa"
     SQL_SERVER_PASSWORD: str = "YourStrongPassword123!"
     USE_WINDOWS_AUTH: bool = True

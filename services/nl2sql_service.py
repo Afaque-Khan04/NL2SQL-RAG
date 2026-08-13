@@ -82,7 +82,7 @@ class NL2SQLService:
             return _GLOBAL_SCHEMA_CACHE
         except Exception as e:
             logger.error(f"Failed to introspect schema dynamically: {e}")
-            return "Tables: regions, categories, products, sales"
+            return "Tables: categories, countries, cities, products, employees, customers, sales"
 
     def execute_raw_sql(self, sql_query: str) -> List[Dict[str, Any]]:
         """Validate and execute a raw SQL query against SQL Server."""

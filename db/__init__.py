@@ -1,3 +1,3 @@
-from .models import Base, Region, Category, Product, Sale
+from .models import Base, Category, Country, City, Product, Employee, Customer, Sale
 
-__all__ = ["Base", "Region", "Category", "Product", "Sale"]
+__all__ = ["Base", "Category", "Country", "City", "Product", "Employee", "Customer", "Sale"]

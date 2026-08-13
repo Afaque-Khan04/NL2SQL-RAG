@@ -62,7 +62,7 @@ async def health_check():
     """Health check endpoint for API and service availability."""
     return HealthResponse(
         status="ok",
-        database="configured (SQL Server 2022)",
+        database="Sales_Demo (SQL Server 2022)",
         vector_store="configured (ChromaDB)"
     )
 
