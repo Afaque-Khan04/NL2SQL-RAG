@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     NVIDIA_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-120b"
+    NVIDIA_MODEL: str = "minimaxai/minimax-m3"
+    NVIDIA_URL: str = "https://integrate.api.nvidia.com/v1"
 
     # Embedding & Vector Store Settings
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-base-en-v1.5"

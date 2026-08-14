@@ -84,13 +84,28 @@ def get_llm(
 
     # 3. NVIDIA NIM Provider
     elif selected_provider == "nvidia_nim":
-        base_url = settings.LLM_BASE_URL or "https://integrate.api.nvidia.com/v1"
-        return ChatOpenAI(
+        base_url = settings.LLM_BASE_URL or getattr(settings, "NVIDIA_URL", None) or "https://integrate.api.nvidia.com/v1"
+        nim_model = model or getattr(settings, "NVIDIA_MODEL", None) or settings.LLM_MODEL or "minimaxai/minimax-m3"
+        primary_llm = ChatOpenAI(
             api_key=api_key,
             base_url=base_url,
-            model=selected_model,
-            temperature=temperature
+            model=nim_model,
+            temperature=temperature,
+            max_retries=1
         )
+        
+        # Attach automatic fallback to Groq if Groq API key is present (handles 429 rate limits gracefully)
+        if settings.GROQ_API_KEY:
+            fallback_llm = ChatGroq(
+                groq_api_key=settings.GROQ_API_KEY,
+                model_name=settings.GROQ_MODEL or "openai/gpt-oss-120b",
+                temperature=temperature,
+                max_retries=3
+            )
+            logger.info("Configured NVIDIA NIM with automatic Groq fallback for 429 rate limit protection.")
+            return primary_llm.with_fallbacks([fallback_llm])
+        
+        return primary_llm
 
     # 4. Standard OpenAI Provider
     elif selected_provider == "openai":

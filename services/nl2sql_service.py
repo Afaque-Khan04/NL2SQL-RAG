@@ -33,6 +33,8 @@ T-SQL Generation Rules:
 - Use meaningful aliases and include proper `GROUP BY` when using aggregate functions (`SUM`, `AVG`, `COUNT`, `MAX`, `MIN`). Include all non-aggregated SELECT columns in the `GROUP BY` clause.
 - For high-cardinality group queries (e.g. grouping by SalesOrderID, ProductID, CustomerID) where the user does not specify a count limit, default to `TOP 100` (or `TOP 500`) with an `ORDER BY` clause to return top meaningful results instead of millions of unranked rows.
 - When querying sales data, the key tables are: `Sales.SalesOrderHeader` (order-level info: OrderDate, TotalDue, CustomerID, SalesPersonID) and `Sales.SalesOrderDetail` (line items: ProductID, OrderQty, UnitPrice, LineTotal). Join them on SalesOrderID.
+- For salesperson names, titles, and performance, use `Sales.vSalesPerson` (contains FirstName, LastName, JobTitle, SalesYTD, TerritoryName) or join `Sales.SalesPerson` to `Sales.vSalesPerson` on BusinessEntityID.
+- For customer names and demographic locations, use `Sales.vIndividualCustomer` (contains FirstName, LastName, City, StateProvinceName, CountryRegionName) or `Sales.Customer`.
 - For product info, use `Production.Product` and join to `Production.ProductSubcategory` and `Production.ProductCategory` for hierarchy.
 - For purchasing, use `Purchasing.PurchaseOrderHeader` and `Purchasing.PurchaseOrderDetail`, joining to `Purchasing.Vendor` for vendor info.
 
@@ -56,8 +58,30 @@ class NL2SQLService:
             self._llm = get_llm(temperature=0.0, reasoning_effort="low")
         return self._llm
 
+    # Tables to skip — tiny lookup/junction tables or tables referencing excluded schemas
+    SKIP_TABLES = {
+        # Production
+        "Culture", "Document", "Illustration", "ProductDocument",
+        "ProductModelIllustration", "ProductModelProductDescriptionCulture",
+        "ProductPhoto", "ProductProductPhoto", "ProductReview",
+        # Sales
+        "CountryRegionCurrency", "CreditCard", "Currency", "CurrencyRate",
+        "PersonCreditCard", "SalesOrderHeaderSalesReason", "SalesPersonQuotaHistory",
+        "SalesTaxRate", "SalesTerritoryHistory", "ShoppingCartItem",
+        # Purchasing
+        "ShipMethod",
+    }
+
+    def _clean_type(self, col_type: str) -> str:
+        """Strip collation and verbose decorators from SQLAlchemy type repr."""
+        import re
+        s = str(col_type)
+        # Remove COLLATE "..." clauses
+        s = re.sub(r'\s*COLLATE\s+"[^"]*"', '', s)
+        return s
+
     def get_dynamic_schema_context(self) -> str:
-        """Universally introspect tables, columns, types, and foreign keys for allowed schemas."""
+        """Introspect tables, columns, types, and foreign keys for allowed schemas (compact format)."""
         global _GLOBAL_SCHEMA_CACHE
         if _GLOBAL_SCHEMA_CACHE:
             return _GLOBAL_SCHEMA_CACHE
@@ -67,38 +91,52 @@ class NL2SQLService:
             with self.engine.connect() as conn:
                 inspector = inspect(conn)
 
-                lines = [f"Connected Database Schema (Auto-Introspected, schemas: {', '.join(ALLOWED_SCHEMAS)}):"]
+                lines = [f"Database: AdventureWorks2022 (schemas: {', '.join(ALLOWED_SCHEMAS)})"]
 
                 all_tables = []
                 for schema_name in ALLOWED_SCHEMAS:
                     try:
                         table_names = inspector.get_table_names(schema=schema_name)
                         for t in table_names:
-                            all_tables.append((schema_name, t))
+                            if t not in self.SKIP_TABLES:
+                                all_tables.append((schema_name, t))
                     except Exception as e:
                         logger.warning(f"Could not introspect schema '{schema_name}': {e}")
 
+                # Include high-value business views for human names
+                ALLOWED_VIEWS = [("Sales", "vSalesPerson"), ("Sales", "vIndividualCustomer")]
+                for schema_name, view_name in ALLOWED_VIEWS:
+                    all_tables.append((schema_name, view_name))
+
                 for schema_name, table_name in all_tables:
                     qualified_name = f"{schema_name}.{table_name}"
-                    lines.append(f"\nTable '{qualified_name}':")
 
-                    # Introspect columns
+                    # Introspect columns — compact single-line format
                     columns = inspector.get_columns(table_name, schema=schema_name)
+                    col_parts = []
                     for col in columns:
-                        pk_str = " [PRIMARY KEY]" if col.get("primary_key") else ""
-                        lines.append(f"  - Column: {col['name']} ({col['type']}){pk_str}")
+                        # Skip internal columns (rowguid, ModifiedDate) to reduce noise
+                        if col['name'] in ('rowguid', 'ModifiedDate'):
+                            continue
+                        pk_str = " PK" if col.get("primary_key") else ""
+                        col_parts.append(f"{col['name']}({self._clean_type(col['type'])}){pk_str}")
 
-                    # Introspect foreign keys
+                    lines.append(f"\n{qualified_name}: {', '.join(col_parts)}")
+
+                    # Introspect foreign keys — compact
                     fks = inspector.get_foreign_keys(table_name, schema=schema_name)
+                    fk_parts = []
                     for fk in fks:
                         ref_schema = fk.get('referred_schema', '') or ''
                         ref_table = fk['referred_table']
                         ref_qualified = f"{ref_schema}.{ref_table}" if ref_schema else ref_table
                         for constrained, referred in zip(fk['constrained_columns'], fk['referred_columns']):
-                            lines.append(f"  - Foreign Key: {constrained} -> {ref_qualified}.{referred}")
+                            fk_parts.append(f"{constrained}->{ref_qualified}.{referred}")
+                    if fk_parts:
+                        lines.append(f"  FKs: {', '.join(fk_parts)}")
 
             _GLOBAL_SCHEMA_CACHE = "\n".join(lines)
-            logger.info(f"Schema introspection complete. Introspected {len(all_tables)} tables across {len(ALLOWED_SCHEMAS)} schemas.")
+            logger.info(f"Schema introspection complete. {len(all_tables)} tables, {len(_GLOBAL_SCHEMA_CACHE)} chars.")
             return _GLOBAL_SCHEMA_CACHE
         except Exception as e:
             logger.error(f"Failed to introspect schema dynamically: {e}")
