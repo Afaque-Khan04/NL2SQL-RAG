@@ -62,7 +62,7 @@ async def health_check():
     """Health check endpoint for API and service availability."""
     return HealthResponse(
         status="ok",
-        database="Sales_Demo (SQL Server 2022)",
+        database="AdventureWorks2022 (SQL Server 2022)",
         vector_store="configured (ChromaDB)"
     )
 
@@ -123,13 +123,17 @@ async def process_query(request: QueryRequest):
         logger.error(f"LLM synthesis error: {e}")
         raise HTTPException(status_code=500, detail=f"Response synthesis failed: {str(e)}")
 
+    # Bounded UI results cap to prevent Streamlit MessageSizeError (max 200MB WebSocket payload limit)
+    MAX_UI_RESULTS = 500
+    display_results = results[:MAX_UI_RESULTS] if len(results) > MAX_UI_RESULTS else results
+
     elapsed_ms = (time.time() - start_time) * 1000.0
 
     return QueryResponse(
         query=query_str,
         intent=intent,
         generated_sql=generated_sql,
-        results=results,
+        results=display_results,
         answer=answer,
         execution_time_ms=round(elapsed_ms, 2)
     )

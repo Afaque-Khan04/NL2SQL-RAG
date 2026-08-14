@@ -173,6 +173,10 @@ TABLE_DDL = {
         IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_sales_SalesDate')
         CREATE INDEX IX_sales_SalesDate ON sales(SalesDate);
     """,
+    "sales_ix5": """
+        IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_sales_TransactionNumber')
+        CREATE INDEX IX_sales_TransactionNumber ON sales(TransactionNumber);
+    """,
 }
 
 # ── CSV → Table mapping (load order respects FK dependencies) ──────────────────

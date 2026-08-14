@@ -249,7 +249,7 @@ if should_process_text or should_process_mic or should_process_upload:
         try:
             if should_process_mic:
                 files = {"file": ("voice_query.wav", audio_mic["bytes"], "audio/wav")}
-                r = requests.post(f"{api_url}/query_audio", files=files, timeout=45)
+                r = requests.post(f"{api_url}/query_audio", files=files, timeout=90)
                 if r.status_code == 200:
                     res_data = r.json()
                 else:
@@ -258,14 +258,14 @@ if should_process_text or should_process_mic or should_process_upload:
 
             elif should_process_upload:
                 files = {"file": ("uploaded_query.wav", audio_bytes_to_execute, "audio/wav")}
-                r = requests.post(f"{api_url}/query_audio", files=files, timeout=45)
+                r = requests.post(f"{api_url}/query_audio", files=files, timeout=90)
                 if r.status_code == 200:
                     res_data = r.json()
                 else:
                     error_msg = f"Server returned status {r.status_code}: {r.text}"
 
             elif should_process_text:
-                r = requests.post(f"{api_url}/query", json={"query": query_to_execute}, timeout=30)
+                r = requests.post(f"{api_url}/query", json={"query": query_to_execute}, timeout=90)
                 if r.status_code == 200:
                     res_data = r.json()
                 else:

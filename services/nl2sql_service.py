@@ -15,6 +15,9 @@ from services.llm_client import get_llm
 
 logger = logging.getLogger("nl2sql_service")
 
+# Schemas to introspect — restrict to business-relevant schemas only
+ALLOWED_SCHEMAS = ("Sales", "Purchasing", "Production")
+
 UNIVERSAL_NL2SQL_PROMPT = """You are a T-SQL expert for Microsoft SQL Server.
 Given the dynamic database schema below, generate a single, valid, read-only T-SQL SELECT statement to answer the user query.
 
@@ -23,12 +26,15 @@ Given the dynamic database schema below, generate a single, valid, read-only T-S
 T-SQL Generation Rules:
 - Return ONLY the raw SQL statement. Do NOT use markdown code formatting (no ```sql), no explanation, no comments.
 - Use T-SQL syntax (e.g. `TOP N` instead of `LIMIT N`).
+- IMPORTANT: This database uses SCHEMA-QUALIFIED table names (e.g. `Sales.SalesOrderHeader`, `Production.Product`, `Purchasing.PurchaseOrderHeader`). ALWAYS use the full schema.table name in FROM and JOIN clauses.
 - Pay STRICT attention to sorting instructions: If the user requests 'order by X DESC' or 'highest first', include `ORDER BY <column_or_alias> DESC`. If 'order by X ASC' or 'lowest first', include `ORDER BY <column_or_alias> ASC`.
-- For text/string filtering (e.g. region names, category names, product names), ALWAYS use case-insensitive wildcard matching with LIKE (e.g. `r.name LIKE '%Eastern%'` or `r.name LIKE '%Central%'`). NEVER use exact string equality (`= 'Eastern Region'`).
-- Specific Column Value Mappings & Domain Rules:
-  * `employees.Gender`: Stored as single character codes 'F' (Female / Woman / Women) and 'M' (Male / Man / Men). When filtering by gender, ALWAYS include `e.Gender` in the SELECT clause and GROUP BY clause so the retrieved dataset explicitly displays the gender column. When the user asks for female or women employees, filter using `(e.Gender = 'F' OR e.Gender LIKE 'F%')`. When asking for male or men employees, filter using `(e.Gender = 'M' OR e.Gender LIKE 'M%')`.
+- For text/string filtering (e.g. region names, category names, product names), ALWAYS use case-insensitive wildcard matching with LIKE (e.g. `Name LIKE '%Mountain%'`). NEVER use exact string equality.
 - Join tables appropriately using foreign key relationships defined in the schema.
 - Use meaningful aliases and include proper `GROUP BY` when using aggregate functions (`SUM`, `AVG`, `COUNT`, `MAX`, `MIN`). Include all non-aggregated SELECT columns in the `GROUP BY` clause.
+- For high-cardinality group queries (e.g. grouping by SalesOrderID, ProductID, CustomerID) where the user does not specify a count limit, default to `TOP 100` (or `TOP 500`) with an `ORDER BY` clause to return top meaningful results instead of millions of unranked rows.
+- When querying sales data, the key tables are: `Sales.SalesOrderHeader` (order-level info: OrderDate, TotalDue, CustomerID, SalesPersonID) and `Sales.SalesOrderDetail` (line items: ProductID, OrderQty, UnitPrice, LineTotal). Join them on SalesOrderID.
+- For product info, use `Production.Product` and join to `Production.ProductSubcategory` and `Production.ProductCategory` for hierarchy.
+- For purchasing, use `Purchasing.PurchaseOrderHeader` and `Purchasing.PurchaseOrderDetail`, joining to `Purchasing.Vendor` for vendor info.
 
 User Query: "{query}"
 
@@ -51,40 +57,52 @@ class NL2SQLService:
         return self._llm
 
     def get_dynamic_schema_context(self) -> str:
-        """Universally introspect all tables, columns, types, and foreign keys at runtime."""
+        """Universally introspect tables, columns, types, and foreign keys for allowed schemas."""
         global _GLOBAL_SCHEMA_CACHE
         if _GLOBAL_SCHEMA_CACHE:
             return _GLOBAL_SCHEMA_CACHE
 
-        logger.info("Universally introspecting database schema via SQLAlchemy Inspector...")
+        logger.info(f"Introspecting database schema for schemas: {ALLOWED_SCHEMAS}...")
         try:
             with self.engine.connect() as conn:
                 inspector = inspect(conn)
-                table_names = inspector.get_table_names()
 
-                lines = ["Connected Database Schema (Auto-Introspected):"]
+                lines = [f"Connected Database Schema (Auto-Introspected, schemas: {', '.join(ALLOWED_SCHEMAS)}):"]
 
-                for table_name in table_names:
-                    lines.append(f"\nTable '{table_name}':")
-                    
+                all_tables = []
+                for schema_name in ALLOWED_SCHEMAS:
+                    try:
+                        table_names = inspector.get_table_names(schema=schema_name)
+                        for t in table_names:
+                            all_tables.append((schema_name, t))
+                    except Exception as e:
+                        logger.warning(f"Could not introspect schema '{schema_name}': {e}")
+
+                for schema_name, table_name in all_tables:
+                    qualified_name = f"{schema_name}.{table_name}"
+                    lines.append(f"\nTable '{qualified_name}':")
+
                     # Introspect columns
-                    columns = inspector.get_columns(table_name)
+                    columns = inspector.get_columns(table_name, schema=schema_name)
                     for col in columns:
                         pk_str = " [PRIMARY KEY]" if col.get("primary_key") else ""
                         lines.append(f"  - Column: {col['name']} ({col['type']}){pk_str}")
 
                     # Introspect foreign keys
-                    fks = inspector.get_foreign_keys(table_name)
+                    fks = inspector.get_foreign_keys(table_name, schema=schema_name)
                     for fk in fks:
+                        ref_schema = fk.get('referred_schema', '') or ''
+                        ref_table = fk['referred_table']
+                        ref_qualified = f"{ref_schema}.{ref_table}" if ref_schema else ref_table
                         for constrained, referred in zip(fk['constrained_columns'], fk['referred_columns']):
-                            lines.append(f"  - Foreign Key Constraint: {constrained} -> {fk['referred_table']}.{referred}")
+                            lines.append(f"  - Foreign Key: {constrained} -> {ref_qualified}.{referred}")
 
             _GLOBAL_SCHEMA_CACHE = "\n".join(lines)
-            logger.info(f"Schema introspection complete. Introspected {len(table_names)} tables.")
+            logger.info(f"Schema introspection complete. Introspected {len(all_tables)} tables across {len(ALLOWED_SCHEMAS)} schemas.")
             return _GLOBAL_SCHEMA_CACHE
         except Exception as e:
             logger.error(f"Failed to introspect schema dynamically: {e}")
-            return "Tables: categories, countries, cities, products, employees, customers, sales"
+            return f"Database: AdventureWorks2022. Schemas: {', '.join(ALLOWED_SCHEMAS)}. Error during introspection."
 
     def execute_raw_sql(self, sql_query: str) -> List[Dict[str, Any]]:
         """Validate and execute a raw SQL query against SQL Server."""
