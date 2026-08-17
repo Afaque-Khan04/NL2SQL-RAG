@@ -96,5 +96,5 @@ graph TD
 
 ## 5. Next Steps
 - [ ] Configure Google Gemini API key (`GOOGLE_API_KEY` in `.env`).
-- [ ] Run the 12-query benchmark suite against **Google Gemini (`gemini-2.0-flash`)**.
+- [ ] Run the 12-query benchmark suite against **Google Gemini (`gemini-3.7-flash`)**.
 - [ ] Update this comparison matrix with final Gemini metrics.
