@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     NVIDIA_URL: str = "https://integrate.api.nvidia.com/v1"
     OPENROUTER_MODEL: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     OPENROUTER_URL: str = "https://openrouter.ai/api/v1"
-    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_MODEL: str = "gemini-3.7-flash"
 
     # Embedding & Vector Store Settings
     EMBEDDING_MODEL_NAME: str = "BAAI/bge-base-en-v1.5"

@@ -165,18 +165,18 @@ with tab_text:
     st.markdown("##### Preset Examples")
     col1, col2, col3 = st.columns(3)
     with col1:
-        if st.button("📊 Highest sales in Northern Region"):
-            query_to_execute = "Find me the product with the highest sales in the northern region"
+        if st.button("📊 Top-5 Most Expensive Products"):
+            query_to_execute = "List the top 5 most expensive products by list price, showing product name, product number, and list price."
     with col2:
-        if st.button("🎧 Noise-canceling travel headphones"):
-            query_to_execute = "Tell me about noise-canceling headphones for travel"
+        if st.button("📑 Total Sales Revenue in 2013"):
+            query_to_execute = "What is the total sales revenue (TotalDue) for all orders placed in the year 2013?"
     with col3:
-        if st.button("📈 Total sales for Electronics"):
-            query_to_execute = "What was total revenue for electronics?"
+        if st.button("🗂️ Total quantity of products currently in stock"):
+            query_to_execute = "What is the total quantity of products currently in stock across all inventory locations?"
 
     text_input_val = st.text_input(
         "Enter your natural language query:",
-        placeholder="e.g. Find me the product with highest revenue in northern region...",
+        placeholder="e.g. List the top 5 most expensive products by list price",
         key="main_text_query"
     )
 

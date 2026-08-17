@@ -51,6 +51,10 @@ def validate_sql_query(sql_query: str) -> str:
     if cleaned_sql.endswith("```"):
         cleaned_sql = cleaned_sql[:-3].strip()
 
+    # Strip multi-line comments (/* ... */) and single-line comments (-- ...) safely
+    cleaned_sql = re.sub(r'/\*.*?\*/', '', cleaned_sql, flags=re.DOTALL)
+    cleaned_sql = re.sub(r'--[^\r\n]*', '', cleaned_sql)
+
     cleaned_sql = cleaned_sql.strip().rstrip(";")
 
     # Check for embedded semicolons (statement chaining)
@@ -70,10 +74,6 @@ def validate_sql_query(sql_query: str) -> str:
         raise SQLGuardValidationError(
             f"Query safety violation: Forbidden keyword '{forbidden_match.group(0)}' detected in query."
         )
-
-    # Reject inline comment syntax that might mask payload
-    if "--" in cleaned_sql or "/*" in cleaned_sql:
-        raise SQLGuardValidationError("Query safety violation: Comments are not allowed in generated SQL.")
 
     logger.info("SQL Guard validation passed successfully.")
     return cleaned_sql
