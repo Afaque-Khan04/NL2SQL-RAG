@@ -162,17 +162,17 @@ is_new_upload_trigger = False
 
 # Tab 1: Text Query Input
 with tab_text:
-    st.markdown("##### Preset Examples")
+    st.markdown("##### Preset Examples (Structured & Semantic)")
     col1, col2, col3 = st.columns(3)
     with col1:
-        if st.button("📊 Top-5 Most Expensive Products"):
-            query_to_execute = "List the top 5 most expensive products by list price, showing product name, product number, and list price."
+        if st.button("📊 Top-5 Most Popular Accessories"):
+            query_to_execute = "What are the top 5 most popular accessories?"
     with col2:
         if st.button("📑 Total Sales Revenue in 2013"):
             query_to_execute = "What is the total sales revenue (TotalDue) for all orders placed in the year 2013?"
     with col3:
-        if st.button("🗂️ Total quantity of products currently in stock"):
-            query_to_execute = "What is the total quantity of products currently in stock across all inventory locations?"
+        if st.button("🔍 Long-Distance Touring Bikes"):
+            query_to_execute = "What products or bikes are good for long distance touring and travel?"
 
     text_input_val = st.text_input(
         "Enter your natural language query:",

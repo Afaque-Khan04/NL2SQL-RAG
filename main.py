@@ -96,8 +96,15 @@ async def process_query(request: QueryRequest):
             logger.error(f"NL2SQL execution error: {e}")
             raise HTTPException(status_code=500, detail=f"Structured retrieval error: {str(e)}")
     else:
+        # Dynamically determine top_k requested in query (default 5, capped at 20)
+        import re
+        top_k = 5
+        top_match = re.search(r'\btop\s*(\d+)\b', query_str, re.IGNORECASE)
+        if top_match:
+            top_k = min(int(top_match.group(1)), 20)
+
         try:
-            results = await asyncio.to_thread(semantic_search_service.search, query_str, 3)
+            results = await asyncio.to_thread(semantic_search_service.search, query_str, top_k)
         except Exception as e:
             logger.error(f"Semantic search execution error: {e}")
             raise HTTPException(status_code=500, detail=f"Semantic retrieval error: {str(e)}")

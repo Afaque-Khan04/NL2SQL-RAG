@@ -282,6 +282,7 @@ def get_llm(
 
     # 2. Add remaining available fallbacks in priority order
     for getter in [_get_groq_llm, _get_openrouter_llm, _get_nvidia_nim_llm, _get_gemini_llm]:
+        # pyrefly: ignore [unexpected-keyword]
         cand = getter(temperature=temperature) if getter != _get_groq_llm else getter(temperature=temperature, reasoning_effort=reasoning_effort)
         if cand and cand[0] not in [c[0] for c in chain]:
             chain.append(cand)
