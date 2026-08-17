@@ -1,5 +1,5 @@
 """
-Configuration settings for the Advanced RAG POC application.
+Configuration settings for the Advanced RAG System (SQL-based) application.
 Loads settings from environment variables or .env file.
 """
 

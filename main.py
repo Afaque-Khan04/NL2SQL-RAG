@@ -1,5 +1,5 @@
 """
-FastAPI application main entry point for Advanced RAG pipeline.
+FastAPI application main entry point for Advanced RAG System (SQL-based) pipeline.
 Wires together Intent Routing, NL2SQL, Semantic Vector Search, and Speech-to-Text.
 """
 
@@ -26,7 +26,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("main")
 
 app = FastAPI(
-    title="Advanced RAG POC API",
+    title="Advanced RAG System (SQL-based) API",
     description="Natural language and voice retrieval engine over SQL Server 2022 and Chroma vector store",
     version="1.0.0"
 )

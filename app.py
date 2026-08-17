@@ -1,5 +1,5 @@
 """
-Advanced RAG POC - Streamlit Interactive Web Application
+Advanced RAG System (SQL-based) - Streamlit Interactive Web Application
 Provides Text and Voice Query interface over SQL Server 2022 and Chroma Vector Store.
 """
 
@@ -13,7 +13,7 @@ from streamlit_mic_recorder import mic_recorder
 
 # Configure Streamlit Page
 st.set_page_config(
-    page_title="Advanced RAG System",
+    page_title="Advanced RAG System (SQL-based)",
     page_icon="🤖",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -117,7 +117,7 @@ st.markdown("""
 # Sidebar Configuration & Health Check
 with st.sidebar:
     st.image("https://img.icons8.com/isometric-line/100/38bdf8/brain.png", width=70)
-    st.markdown("### Advanced RAG System")
+    st.markdown("### Advanced RAG System (SQL-based)")
     st.caption("Powered by SQL Server 2022, ChromaDB & Groq Hosted LLM")
 
     api_url = st.text_input("Backend API Base URL", value="http://localhost:8000", help="FastAPI backend host address")
@@ -148,7 +148,7 @@ with st.sidebar:
 
 
 # Main Header
-st.markdown('<div class="rag-header">Advanced RAG Retrieval Engine</div>', unsafe_allow_html=True)
+st.markdown('<div class="rag-header">Advanced RAG System (SQL-based)</div>', unsafe_allow_html=True)
 st.markdown("Query business metrics or qualitative catalog features using natural language text or voice recording.")
 
 st.markdown("<br>", unsafe_allow_html=True)
