@@ -12,6 +12,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [pipelineResult, setPipelineResult] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [history, setHistory] = useState(() => {
     try {
       const saved = localStorage.getItem('adv_rag_history');
@@ -89,13 +90,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-sky-500/30 selection:text-white">
-      {/* Top Navigation */}
-      <Navbar health={health} />
+      {/* Top Navigation with Widescreen Layout & Sidebar Toggle */}
+      <Navbar 
+        health={health} 
+        sidebarOpen={sidebarOpen} 
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)} 
+      />
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      {/* Main Container - Expands to Widescreen Canvas */}
+      <main className="flex-1 w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
         
-        {/* Top Query & Voice Input */}
+        {/* Top Query & Voice Input Bar */}
         <QueryInput
           onSubmit={handleTextSubmit}
           onAudioSubmit={handleAudioSubmit}
@@ -108,10 +113,10 @@ export default function App() {
         )}
 
         {/* Studio Content Grid */}
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
+        <div className="flex flex-col lg:flex-row gap-5 items-start">
           
-          {/* Main Left/Center Tabular Studio */}
-          <div className="flex-1 w-full space-y-5">
+          {/* Main Left/Center Tabular Studio (Spans full width when sidebar is collapsed) */}
+          <div className="flex-1 w-full min-w-0 space-y-4">
             
             {/* Execution Metrics & Toolbar */}
             {pipelineResult && (
@@ -130,19 +135,21 @@ export default function App() {
 
           </div>
 
-          {/* Right Sidebar: History & Presets */}
-          <Sidebar
-            history={history}
-            onSelectQuery={handleTextSubmit}
-            onClearHistory={handleClearHistory}
-          />
+          {/* Right Sidebar: History & Presets (Collapsible) */}
+          {sidebarOpen && (
+            <Sidebar
+              history={history}
+              onSelectQuery={handleTextSubmit}
+              onClearHistory={handleClearHistory}
+            />
+          )}
 
         </div>
 
       </main>
 
       {/* Subtle Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-4 text-center text-xs text-slate-600">
+      <footer className="border-t border-slate-900 bg-slate-950 py-3.5 text-center text-xs text-slate-600">
         Advanced RAG System (SQL-based) • Real-time Natural Language Data Studio
       </footer>
     </div>

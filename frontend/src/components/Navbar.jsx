@@ -1,12 +1,12 @@
 import React from 'react';
-import { Database, Server, Cpu, Activity, Layers } from 'lucide-react';
+import { Database, Server, Layers, PanelRightClose, PanelRightOpen } from 'lucide-react';
 
-export default function Navbar({ health }) {
+export default function Navbar({ health, sidebarOpen, onToggleSidebar }) {
   const isOnline = health?.status === 'ok';
 
   return (
     <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         
         {/* Brand Logo & Name */}
         <div className="flex items-center space-x-3">
@@ -23,9 +23,9 @@ export default function Navbar({ health }) {
           </div>
         </div>
 
-        {/* System Health Indicators */}
-        <div className="flex items-center space-x-4">
-          <div className="hidden sm:flex items-center gap-3 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700/60 text-xs">
+        {/* System Health Indicators & Sidebar Toggle */}
+        <div className="flex items-center space-x-3 sm:space-x-4">
+          <div className="hidden md:flex items-center gap-3 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700/60 text-xs">
             <div className="flex items-center gap-1.5 text-slate-300">
               <Server className="w-3.5 h-3.5 text-sky-400" />
               <span>AdventureWorks2022</span>
@@ -46,6 +46,30 @@ export default function Navbar({ health }) {
             <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
             {isOnline ? 'FastAPI Connected' : 'API Offline'}
           </div>
+
+          {/* Toggle Sidebar Button */}
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            title={sidebarOpen ? "Hide Sidebar (Expand Data Studio)" : "Show Sidebar"}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+              sidebarOpen
+                ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                : 'bg-sky-500/20 text-sky-400 border-sky-500/40 shadow-sm shadow-sky-500/20'
+            }`}
+          >
+            {sidebarOpen ? (
+              <>
+                <PanelRightClose className="w-4 h-4" />
+                <span className="hidden sm:inline">Wide Mode</span>
+              </>
+            ) : (
+              <>
+                <PanelRightOpen className="w-4 h-4" />
+                <span className="hidden sm:inline">Sidebar</span>
+              </>
+            )}
+          </button>
         </div>
 
       </div>

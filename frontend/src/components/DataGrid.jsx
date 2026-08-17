@@ -8,23 +8,36 @@ import {
   Inbox, 
   ChevronLeft, 
   ChevronRight,
-  Hash,
-  Database
+  Database,
+  SlidersHorizontal,
+  MoveHorizontal
 } from 'lucide-react';
 
 /**
  * Format column header names cleanly (e.g. 'TotalQuantitySold' -> 'Total Quantity Sold')
  */
 function formatHeaderName(fieldName) {
-  // Preserve known uppercase acronyms
-  if (fieldName.toLowerCase() === 'productid') return 'Product ID';
-  if (fieldName.toLowerCase() === 'salesorderid') return 'Sales Order ID';
-  if (fieldName.toLowerCase() === 'customerid') return 'Customer ID';
-  if (fieldName.toLowerCase() === 'orderqty') return 'Order Qty';
-  if (fieldName.toLowerCase() === 'totaldue') return 'Total Due';
-  if (fieldName.toLowerCase() === 'listprice') return 'List Price';
-  if (fieldName.toLowerCase() === 'totalquantitysold') return 'Total Quantity Sold';
-  if (fieldName.toLowerCase() === 'salesytd') return 'Sales YTD';
+  const map = {
+    productid: 'Product ID',
+    salesorderid: 'Sales Order ID',
+    customerid: 'Customer ID',
+    salespersonid: 'Sales Person ID',
+    orderqty: 'Order Qty',
+    totaldue: 'Total Due',
+    listprice: 'List Price',
+    standardcost: 'Standard Cost',
+    totalquantitysold: 'Total Quantity Sold',
+    salesytd: 'Sales YTD',
+    orderdate: 'Order Date',
+    salesordernumber: 'Sales Order Number',
+    customername: 'Customer Name',
+    salespersonname: 'Sales Person Name',
+    territoryname: 'Territory Name',
+    productname: 'Product Name',
+  };
+
+  const lower = fieldName.toLowerCase();
+  if (map[lower]) return map[lower];
 
   return fieldName
     .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -67,10 +80,10 @@ function renderCellValue(fieldName, value) {
     }
   }
 
-  // 3. IDs and Identifiers -> Subtle badge
+  // 3. IDs and Identifiers -> Subtle pill badge
   if (/id|number|code|key/i.test(name)) {
     return (
-      <span className="inline-block px-2 py-0.5 bg-slate-800/80 border border-slate-700/60 rounded text-xs font-mono text-slate-300">
+      <span className="inline-block px-2 py-0.5 bg-slate-800/90 border border-slate-700/60 rounded text-xs font-mono text-slate-300 shadow-sm">
         {String(value)}
       </span>
     );
@@ -107,6 +120,7 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
+  const [isCompact, setIsCompact] = useState(false);
 
   // Normalize row data (flatten semantic metadata if vector search)
   const rows = useMemo(() => {
@@ -217,7 +231,7 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
           direction: prev.direction === 'asc' ? 'desc' : 'asc',
         };
       }
-      return { key, direction: 'desc' }; // Default descending for metrics
+      return { key, direction: 'desc' }; // Default descending for analytical queries
     });
   };
 
@@ -235,22 +249,34 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
     );
   }
 
+  const hasManyColumns = columns.length > 5;
+
   return (
-    <div className="w-full bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-2xl overflow-hidden shadow-2xl shadow-black/50 transition-all">
+    <div className="w-full bg-slate-900/95 backdrop-blur-xl border border-slate-800 rounded-2xl overflow-hidden shadow-2xl shadow-black/50 transition-all flex flex-col">
       
       {/* Table Toolbar Header */}
-      <div className="bg-slate-950/90 px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="bg-slate-950/90 px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+        
+        {/* Left: Row Counts & Scroll Helper */}
+        <div className="flex items-center gap-3">
           <span className="text-xs font-semibold text-slate-300 tracking-wide uppercase">
-            Query Results Table
+            Data Studio Table
           </span>
-          <span className="px-2 py-0.5 bg-sky-500/10 text-sky-400 border border-sky-500/20 rounded-full text-xs font-mono font-medium">
+          <span className="px-2.5 py-0.5 bg-sky-500/15 text-sky-400 border border-sky-500/30 rounded-full text-xs font-mono font-medium">
             {sortedRows.length} {sortedRows.length === 1 ? 'row' : 'rows'}
           </span>
+          {hasManyColumns && (
+            <span className="hidden md:flex items-center gap-1 text-[11px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700/60">
+              <MoveHorizontal className="w-3 h-3 text-sky-400" />
+              <span>Scroll horizontally for all {columns.length} columns</span>
+            </span>
+          )}
         </div>
 
-        {/* Search within table */}
-        <div className="flex items-center gap-2.5">
+        {/* Right: Search Filter, Density, and CSV Export */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          
+          {/* Search within active table */}
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
@@ -260,29 +286,47 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Filter table rows..."
-              className="pl-8 pr-3 py-1.5 bg-slate-900 border border-slate-700/80 focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-500 outline-none transition-all w-44 sm:w-56"
+              placeholder="Search table..."
+              className="pl-8 pr-3 py-1.5 bg-slate-900 border border-slate-700/80 focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-500 outline-none transition-all w-36 sm:w-52"
             />
           </div>
 
+          {/* Density Toggle */}
+          <button
+            type="button"
+            onClick={() => setIsCompact((prev) => !prev)}
+            title={isCompact ? "Switch to Comfortable View" : "Switch to Compact View"}
+            className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+              isCompact 
+                ? 'bg-sky-500/20 text-sky-400 border-sky-500/40' 
+                : 'bg-slate-850 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+          </button>
+
+          {/* CSV Export Button */}
           <button
             type="button"
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-all shadow-sm shadow-emerald-600/20 cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">CSV</span>
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>CSV</span>
           </button>
+
         </div>
       </div>
 
-      {/* Main Responsive Table */}
-      <div className="overflow-x-auto">
+      {/* Main Responsive & Scrollable Table Container */}
+      <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
         <table className="w-full text-left border-collapse text-xs sm:text-sm">
-          <thead>
-            <tr className="bg-slate-950/60 border-b border-slate-800">
-              {/* Row Index Column */}
-              <th className="w-12 px-3 py-3 text-center text-slate-500 font-mono text-xs font-semibold uppercase">
+          
+          {/* Sticky Header */}
+          <thead className="sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md shadow-sm border-b border-slate-800">
+            <tr>
+              {/* Sticky Row Index Column */}
+              <th className="w-12 px-3 py-3 text-center text-slate-500 font-mono text-xs font-semibold uppercase sticky left-0 z-20 bg-slate-950/95 border-r border-slate-800/80">
                 #
               </th>
               {columns.map((col) => {
@@ -291,7 +335,7 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
                   <th
                     key={col}
                     onClick={() => handleSort(col)}
-                    className="px-4 py-3 font-semibold text-slate-400 text-xs tracking-wider uppercase hover:text-sky-400 cursor-pointer select-none transition-colors group"
+                    className="px-4 py-3 font-semibold text-slate-400 text-xs tracking-wider uppercase hover:text-sky-400 cursor-pointer select-none transition-colors group whitespace-nowrap"
                   >
                     <div className="flex items-center gap-1.5">
                       <span>{formatHeaderName(col)}</span>
@@ -310,22 +354,26 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
               })}
             </tr>
           </thead>
+
+          {/* Table Body */}
           <tbody className="divide-y divide-slate-800/60">
             {paginatedRows.map((row, rowIdx) => {
               const globalIndex = (currentPage - 1) * pageSize + rowIdx + 1;
+              const paddingClass = isCompact ? 'py-1.5' : 'py-3';
+
               return (
                 <tr
                   key={rowIdx}
-                  className="hover:bg-sky-500/[0.07] transition-colors duration-100 group"
+                  className="hover:bg-sky-500/[0.08] transition-colors duration-100 group"
                 >
-                  {/* Row Index Badge */}
-                  <td className="px-3 py-3 text-center font-mono text-xs text-slate-500 group-hover:text-sky-400">
+                  {/* Sticky Index Column */}
+                  <td className={`px-3 ${paddingClass} text-center font-mono text-xs text-slate-500 group-hover:text-sky-400 sticky left-0 z-10 bg-slate-950/95 border-r border-slate-800/80`}>
                     {globalIndex}
                   </td>
                   {columns.map((col) => (
                     <td
                       key={col}
-                      className="px-4 py-3 leading-relaxed whitespace-nowrap"
+                      className={`px-4 ${paddingClass} leading-relaxed whitespace-nowrap`}
                     >
                       {renderCellValue(col, row[col])}
                     </td>
@@ -338,50 +386,58 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
       </div>
 
       {/* Pagination Footer */}
-      {totalPages > 1 && (
-        <div className="bg-slate-950/80 px-4 py-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <span>Rows per page:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"
-            >
-              <option value={10}>10</option>
-              <option value={15}>15</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
-          </div>
+      <div className="bg-slate-950/90 px-4 py-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 sticky bottom-0 z-20">
+        
+        {/* Page Size Selector */}
+        <div className="flex items-center gap-2">
+          <span>Rows per page:</span>
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setCurrentPage(1);
+            }}
+            className="bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-slate-200 outline-none"
+          >
+            <option value={10}>10</option>
+            <option value={15}>15</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+            <option value={100}>100</option>
+          </select>
+        </div>
 
-          <div className="flex items-center gap-3">
-            <span>
-              Page {currentPage} of {totalPages}
+        {/* Page Navigation */}
+        <div className="flex items-center gap-3">
+          <span>
+            Showing <strong className="text-slate-200">{(currentPage - 1) * pageSize + 1}</strong> to <strong className="text-slate-200">{Math.min(currentPage * pageSize, sortedRows.length)}</strong> of <strong className="text-slate-200">{sortedRows.length}</strong>
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+              disabled={currentPage === 1}
+              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 flex items-center gap-1"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
+            </button>
+            <span className="px-2 font-mono text-slate-300 font-semibold">
+              {currentPage} / {totalPages}
             </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                disabled={currentPage === 1}
-                className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 flex items-center gap-1"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
-      )}
+
+      </div>
 
     </div>
   );
