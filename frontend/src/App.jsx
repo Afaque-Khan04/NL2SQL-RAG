@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from './components/Navbar';
 import QueryInput from './components/QueryInput';
 import MetricsBar from './components/MetricsBar';
-import SqlInspector from './components/SqlInspector';
 import DataGrid from './components/DataGrid';
 import ErrorBanner from './components/ErrorBanner';
 import Sidebar from './components/Sidebar';
@@ -13,7 +12,6 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [pipelineResult, setPipelineResult] = useState(null);
-  const [showSql, setShowSql] = useState(true);
   const [history, setHistory] = useState(() => {
     try {
       const saved = localStorage.getItem('adv_rag_history');
@@ -53,9 +51,6 @@ export default function App() {
       const data = await executeQuery(queryText);
       setPipelineResult(data);
       addToHistory(queryText);
-      if (data.generated_sql) {
-        setShowSql(true);
-      }
     } catch (err) {
       setError(err.message || 'Failed to execute query');
     } finally {
@@ -71,9 +66,6 @@ export default function App() {
       setPipelineResult(data);
       if (data.transcribed_text) {
         addToHistory(data.transcribed_text);
-      }
-      if (data.generated_sql) {
-        setShowSql(true);
       }
     } catch (err) {
       setError(err.message || 'Failed to process voice query');
@@ -126,17 +118,10 @@ export default function App() {
               <MetricsBar
                 result={pipelineResult}
                 onExportCsv={handleExportCsv}
-                showSql={showSql}
-                onToggleSql={() => setShowSql((prev) => !prev)}
               />
             )}
 
-            {/* Generated T-SQL Inspector */}
-            {pipelineResult?.generated_sql && showSql && (
-              <SqlInspector sql={pipelineResult.generated_sql} />
-            )}
-
-            {/* Primary AG Grid Tabular Data View */}
+            {/* Primary Tabular Data Studio */}
             <DataGrid
               ref={gridRef}
               rawResults={pipelineResult?.results || []}

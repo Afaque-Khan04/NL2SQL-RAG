@@ -1,181 +1,388 @@
-import React, { useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
-import { AgGridReact } from 'ag-grid-react';
-import { Table, Inbox } from 'lucide-react';
+import React, { useState, useMemo, forwardRef, useImperativeHandle } from 'react';
+import { 
+  ArrowUpDown, 
+  ChevronUp, 
+  ChevronDown, 
+  Search, 
+  FileSpreadsheet, 
+  Inbox, 
+  ChevronLeft, 
+  ChevronRight,
+  Hash,
+  Database
+} from 'lucide-react';
 
 /**
- * Intelligent Column Type Sniffer & Formatter.
- * Formats currency, quantities, dates, and keeps IDs as raw identifiers.
+ * Format column header names cleanly (e.g. 'TotalQuantitySold' -> 'Total Quantity Sold')
  */
-function getColumnFormatter(fieldName) {
+function formatHeaderName(fieldName) {
+  // Preserve known uppercase acronyms
+  if (fieldName.toLowerCase() === 'productid') return 'Product ID';
+  if (fieldName.toLowerCase() === 'salesorderid') return 'Sales Order ID';
+  if (fieldName.toLowerCase() === 'customerid') return 'Customer ID';
+  if (fieldName.toLowerCase() === 'orderqty') return 'Order Qty';
+  if (fieldName.toLowerCase() === 'totaldue') return 'Total Due';
+  if (fieldName.toLowerCase() === 'listprice') return 'List Price';
+  if (fieldName.toLowerCase() === 'totalquantitysold') return 'Total Quantity Sold';
+  if (fieldName.toLowerCase() === 'salesytd') return 'Sales YTD';
+
+  return fieldName
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/^./, (str) => str.toUpperCase())
+    .trim();
+}
+
+/**
+ * Render formatted cell value based on column name & type
+ */
+function renderCellValue(fieldName, value) {
+  if (value == null || value === '') {
+    return <span className="text-slate-600 italic">-</span>;
+  }
+
   const name = fieldName.toLowerCase();
 
-  // 1. Currency Fields -> $1,234.56
+  // 1. Currency Fields -> Glowing emerald mono text
   if (/price|revenue|totaldue|subtotal|linetotal|cost|spend|amount|salesytd/i.test(name)) {
-    return (params) => {
-      if (params.value == null || params.value === '') return '-';
-      const num = Number(params.value);
-      if (isNaN(num)) return params.value;
-      return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num);
-    };
+    const num = Number(value);
+    if (!isNaN(num)) {
+      return (
+        <span className="font-mono font-semibold text-emerald-400">
+          {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num)}
+        </span>
+      );
+    }
   }
 
-  // 2. Quantities & Inventory Counts -> 1,234 (integers)
+  // 2. Quantities & Counts -> Cyan mono text with commas
   if (/qty|quantity|count|stock/i.test(name)) {
-    return (params) => {
-      if (params.value == null || params.value === '') return '-';
-      const num = Number(params.value);
-      if (isNaN(num)) return params.value;
-      return new Intl.NumberFormat('en-US').format(num);
-    };
+    const num = Number(value);
+    if (!isNaN(num)) {
+      return (
+        <span className="font-mono font-medium text-sky-300">
+          {new Intl.NumberFormat('en-US').format(num)}
+        </span>
+      );
+    }
   }
 
-  // 3. Distance / Vector Similarity Scores -> 0.1234
+  // 3. IDs and Identifiers -> Subtle badge
+  if (/id|number|code|key/i.test(name)) {
+    return (
+      <span className="inline-block px-2 py-0.5 bg-slate-800/80 border border-slate-700/60 rounded text-xs font-mono text-slate-300">
+        {String(value)}
+      </span>
+    );
+  }
+
+  // 4. Vector Distance / Similarity Score
   if (/distance|score|similarity/i.test(name)) {
-    return (params) => {
-      if (params.value == null) return '-';
-      const num = Number(params.value);
-      return isNaN(num) ? params.value : num.toFixed(4);
-    };
+    const num = Number(value);
+    if (!isNaN(num)) {
+      return (
+        <span className="font-mono text-xs text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
+          Score: {num.toFixed(4)}
+        </span>
+      );
+    }
   }
 
-  // 4. Dates -> YYYY-MM-DD
+  // 5. Dates -> Formatted local date
   if (/date|time/i.test(name)) {
-    return (params) => {
-      if (!params.value) return '-';
-      try {
-        const d = new Date(params.value);
-        return isNaN(d.getTime()) ? params.value : d.toLocaleDateString();
-      } catch {
-        return params.value;
+    try {
+      const d = new Date(value);
+      if (!isNaN(d.getTime())) {
+        return <span className="font-mono text-slate-300">{d.toLocaleDateString()}</span>;
       }
-    };
+    } catch {}
   }
 
-  // 5. Default -> Raw value
-  return (params) => (params.value != null ? params.value : '-');
+  // 6. Default text
+  return <span className="text-slate-200">{String(value)}</span>;
 }
 
 const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
-  const gridRef = useRef(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
-  // Expose CSV export method to parent component
-  useImperativeHandle(ref, () => ({
-    exportCsv: () => {
-      if (!rowData || rowData.length === 0) return;
-      const headers = Object.keys(rowData[0]);
-      const csvContent = [
-        headers.join(','),
-        ...rowData.map((row) =>
-          headers
-            .map((field) => {
-              const val = row[field] ?? '';
-              const stringVal = String(val).replace(/"/g, '""');
-              return `"${stringVal}"`;
-            })
-            .join(',')
-        ),
-      ].join('\n');
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.setAttribute('href', url);
-      link.setAttribute('download', `sql_query_export_${new Date().toISOString().slice(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    },
-  }));
-
-  // Normalize results (flatten nested metadata if semantic search)
-  const rowData = useMemo(() => {
+  // Normalize row data (flatten semantic metadata if vector search)
+  const rows = useMemo(() => {
     if (!rawResults || !Array.isArray(rawResults) || rawResults.length === 0) {
       return [];
     }
 
-    // If semantic search with document/metadata wrapper
     if (intent !== 'structured' && rawResults[0]?.metadata) {
       return rawResults.map((item) => ({
-        document: item.document || '',
-        distance: item.distance != null ? item.distance : null,
-        ...(item.metadata || {}),
+        product_name: item.metadata?.product_name || 'Product',
+        category: item.metadata?.category || '-',
+        price: item.metadata?.price != null ? item.metadata.price : null,
+        similarity_score: item.distance != null ? item.distance : null,
+        description: item.document || item.metadata?.description || '',
       }));
     }
 
     return rawResults;
   }, [rawResults, intent]);
 
-  // Dynamically generate column definitions from first record
-  const columnDefs = useMemo(() => {
-    if (rowData.length === 0) return [];
+  // Extract column keys
+  const columns = useMemo(() => {
+    if (rows.length === 0) return [];
+    return Object.keys(rows[0]);
+  }, [rows]);
 
-    const keys = Object.keys(rowData[0]);
+  // Filtered rows
+  const filteredRows = useMemo(() => {
+    if (!searchTerm.trim()) return rows;
+    const term = searchTerm.toLowerCase();
+    return rows.filter((row) =>
+      columns.some((col) => {
+        const val = row[col];
+        return val != null && String(val).toLowerCase().includes(term);
+      })
+    );
+  }, [rows, columns, searchTerm]);
 
-    return keys.map((key, index) => {
-      const isFirst = index === 0;
-      const isNumeric = typeof rowData[0][key] === 'number';
+  // Sorted rows
+  const sortedRows = useMemo(() => {
+    if (!sortConfig.key) return filteredRows;
 
-      return {
-        field: key,
-        headerName: key
-          .replace(/([A-Z])/g, ' $1')
-          .replace(/^./, (str) => str.toUpperCase())
-          .trim(),
-        sortable: true,
-        filter: isNumeric ? 'agNumberColumnFilter' : 'agTextColumnFilter',
-        resizable: true,
-        valueFormatter: getColumnFormatter(key),
-        cellClass: isNumeric ? 'font-mono text-right' : 'text-left',
-        headerClass: isNumeric ? 'text-right' : 'text-left',
-        flex: key.length > 20 || key === 'document' ? 2 : 1,
-        minWidth: 130,
-        pinned: isFirst && key.toLowerCase().includes('id') ? 'left' : null,
-      };
+    return [...filteredRows].sort((a, b) => {
+      const aVal = a[sortConfig.key];
+      const bVal = b[sortConfig.key];
+
+      if (aVal == null) return 1;
+      if (bVal == null) return -1;
+
+      // Numeric sort
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortConfig.direction === 'asc' ? aVal - bVal : bVal - aVal;
+      }
+
+      // String sort
+      const aStr = String(aVal).toLowerCase();
+      const bStr = String(bVal).toLowerCase();
+      if (aStr < bStr) return sortConfig.direction === 'asc' ? -1 : 1;
+      if (aStr > bStr) return sortConfig.direction === 'asc' ? 1 : -1;
+      return 0;
     });
-  }, [rowData]);
+  }, [filteredRows, sortConfig]);
 
-  const defaultColDef = useMemo(
-    () => ({
-      sortable: true,
-      filter: true,
-      resizable: true,
-      floatingFilter: false,
-    }),
-    []
-  );
+  // Paginated rows
+  const totalPages = Math.ceil(sortedRows.length / pageSize) || 1;
+  const paginatedRows = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return sortedRows.slice(start, start + pageSize);
+  }, [sortedRows, currentPage, pageSize]);
 
-  if (rowData.length === 0) {
+  // Export CSV handler
+  const handleExportCsv = () => {
+    if (rows.length === 0) return;
+    const headers = columns;
+    const csvContent = [
+      headers.join(','),
+      ...rows.map((row) =>
+        headers
+          .map((field) => {
+            const val = row[field] ?? '';
+            const clean = String(val).replace(/"/g, '""');
+            return `"${clean}"`;
+          })
+          .join(',')
+      ),
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `sql_studio_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  useImperativeHandle(ref, () => ({
+    exportCsv: handleExportCsv,
+  }));
+
+  const handleSort = (key) => {
+    setSortConfig((prev) => {
+      if (prev.key === key) {
+        return {
+          key,
+          direction: prev.direction === 'asc' ? 'desc' : 'asc',
+        };
+      }
+      return { key, direction: 'desc' }; // Default descending for metrics
+    });
+  };
+
+  if (rows.length === 0) {
     return (
-      <div className="w-full bg-slate-900/40 border border-slate-800 rounded-2xl p-12 flex flex-col items-center justify-center text-center text-slate-400">
-        <div className="p-3 bg-slate-800/80 rounded-2xl text-slate-500 mb-3">
-          <Inbox className="w-8 h-8" />
+      <div className="w-full bg-slate-900/40 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-14 flex flex-col items-center justify-center text-center shadow-xl">
+        <div className="p-4 bg-slate-800/70 border border-slate-700/50 rounded-2xl text-slate-400 mb-4 shadow-inner">
+          <Database className="w-8 h-8 text-sky-400" />
         </div>
-        <h3 className="text-sm font-semibold text-slate-300">No Records to Display</h3>
-        <p className="text-xs text-slate-500 mt-1 max-w-sm">
-          Run a natural language or voice query above to retrieve and explore data.
+        <h3 className="text-base font-semibold text-slate-200">Database Query Studio Ready</h3>
+        <p className="text-xs text-slate-400 mt-1.5 max-w-md leading-relaxed">
+          Select any preset query or type a question above to instantly retrieve and explore SQL records in this high-performance data table.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
-      <div className="ag-theme-quartz-dark" style={{ height: '520px', width: '100%' }}>
-        <AgGridReact
-          ref={gridRef}
-          rowData={rowData}
-          columnDefs={columnDefs}
-          defaultColDef={defaultColDef}
-          pagination={true}
-          paginationPageSize={25}
-          paginationPageSizeSelector={[25, 50, 100, 250]}
-          animateRows={true}
-          rowSelection="multiple"
-          suppressCellFocus={false}
-          enableCellTextSelection={true}
-        />
+    <div className="w-full bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-2xl overflow-hidden shadow-2xl shadow-black/50 transition-all">
+      
+      {/* Table Toolbar Header */}
+      <div className="bg-slate-950/90 px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-slate-300 tracking-wide uppercase">
+            Query Results Table
+          </span>
+          <span className="px-2 py-0.5 bg-sky-500/10 text-sky-400 border border-sky-500/20 rounded-full text-xs font-mono font-medium">
+            {sortedRows.length} {sortedRows.length === 1 ? 'row' : 'rows'}
+          </span>
+        </div>
+
+        {/* Search within table */}
+        <div className="flex items-center gap-2.5">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Filter table rows..."
+              className="pl-8 pr-3 py-1.5 bg-slate-900 border border-slate-700/80 focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-500 outline-none transition-all w-44 sm:w-56"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">CSV</span>
+          </button>
+        </div>
       </div>
+
+      {/* Main Responsive Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr className="bg-slate-950/60 border-b border-slate-800">
+              {/* Row Index Column */}
+              <th className="w-12 px-3 py-3 text-center text-slate-500 font-mono text-xs font-semibold uppercase">
+                #
+              </th>
+              {columns.map((col) => {
+                const isSorted = sortConfig.key === col;
+                return (
+                  <th
+                    key={col}
+                    onClick={() => handleSort(col)}
+                    className="px-4 py-3 font-semibold text-slate-400 text-xs tracking-wider uppercase hover:text-sky-400 cursor-pointer select-none transition-colors group"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>{formatHeaderName(col)}</span>
+                      {isSorted ? (
+                        sortConfig.direction === 'asc' ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-sky-400" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-sky-400" />
+                        )
+                      ) : (
+                        <ArrowUpDown className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity text-slate-500" />
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/60">
+            {paginatedRows.map((row, rowIdx) => {
+              const globalIndex = (currentPage - 1) * pageSize + rowIdx + 1;
+              return (
+                <tr
+                  key={rowIdx}
+                  className="hover:bg-sky-500/[0.07] transition-colors duration-100 group"
+                >
+                  {/* Row Index Badge */}
+                  <td className="px-3 py-3 text-center font-mono text-xs text-slate-500 group-hover:text-sky-400">
+                    {globalIndex}
+                  </td>
+                  {columns.map((col) => (
+                    <td
+                      key={col}
+                      className="px-4 py-3 leading-relaxed whitespace-nowrap"
+                    >
+                      {renderCellValue(col, row[col])}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination Footer */}
+      {totalPages > 1 && (
+        <div className="bg-slate-950/80 px-4 py-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <span>Rows per page:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"
+            >
+              <option value={10}>10</option>
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span>
+              Page {currentPage} of {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+                className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 });
