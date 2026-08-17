@@ -1,0 +1,72 @@
+# ==========================================
+# Environment & Secrets (NEVER COMMIT)
+# ==========================================
+.env
+.env.*
+*.env
+!.env.example
+
+# ==========================================
+# Virtual Environments
+# ==========================================
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# ==========================================
+# Python Bytecode & Cache
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ==========================================
+# ChromaDB & Vector Store Data
+# ==========================================
+data/chroma_db/
+chroma_db/
+*.sqlite3
+*.bin
+
+# ==========================================
+# Audio & Temporary Media Files
+# ==========================================
+*.wav
+*.mp3
+*.webm
+*.ogg
+*.m4a
+temp_audio*
+
+# ==========================================
+# Model Weights & HuggingFace Cache
+# ==========================================
+.cache/
+hf_models/
+*.onnx
+
+# ==========================================
+# Logs & System Artifacts
+# ==========================================
+*.log
+logs/
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# IDE & Editor Configurations
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+.streamlit/secrets.toml
