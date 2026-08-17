@@ -37,6 +37,7 @@ T-SQL Generation Rules:
 - For customer names and demographic locations, use `Sales.vIndividualCustomer` (contains FirstName, LastName, City, StateProvinceName, CountryRegionName) or `Sales.Customer`.
 - For product info, use `Production.Product` and join to `Production.ProductSubcategory` and `Production.ProductCategory` for hierarchy.
 - For purchasing, use `Purchasing.PurchaseOrderHeader` and `Purchasing.PurchaseOrderDetail`, joining to `Purchasing.Vendor` for vendor info.
+- When combining query results using `UNION` or `UNION ALL` where individual branches have `TOP` or `ORDER BY`, T-SQL strictly requires wrapping each branch inside a derived table / subquery (e.g. `SELECT * FROM (SELECT TOP 5 ... ORDER BY TotalSpent DESC) AS a UNION ALL SELECT * FROM (SELECT TOP 5 ... ORDER BY TotalMade DESC) AS b`). NEVER put `ORDER BY` directly before `UNION`.
 
 User Query: "{query}"
 
