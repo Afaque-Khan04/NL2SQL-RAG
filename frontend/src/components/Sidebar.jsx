@@ -37,7 +37,7 @@ const CATEGORIES = [
 export default function Sidebar({ history, onSelectQuery, onClearHistory }) {
   return (
     <aside className="w-full lg:w-80 flex-shrink-0 space-y-6">
-      
+
       {/* Recent Query History */}
       <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800 rounded-2xl p-4 shadow-xl">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 mb-3">
