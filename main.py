@@ -1,6 +1,6 @@
 """
 FastAPI application main entry point for Advanced RAG System (SQL-based) pipeline.
-Wires together Intent Routing, NL2SQL, Semantic Vector Search, and Speech-to-Text.
+Wires together Intent Routing, NL2SQL, Multi-Turn Sessions, Semantic Vector Search, and Speech-to-Text.
 """
 
 import asyncio
@@ -20,6 +20,7 @@ from services.intent_router import IntentRouter
 from services.nl2sql_service import NL2SQLService
 from services.semantic_search_service import SemanticSearchService
 from services.speech_to_text_service import SpeechToTextService
+from services.session_manager import session_manager
 from services.llm_client import get_llm
 
 logging.basicConfig(level=logging.INFO)
@@ -27,8 +28,8 @@ logger = logging.getLogger("main")
 
 app = FastAPI(
     title="Advanced RAG System (SQL-based) API",
-    description="Natural language and voice retrieval engine over SQL Server 2022 and Chroma vector store",
-    version="1.0.0"
+    description="Natural language and voice retrieval engine over SQL Server 2022 and Chroma vector store with multi-turn query chaining",
+    version="1.1.0"
 )
 
 app.add_middleware(
@@ -67,18 +68,38 @@ async def health_check():
     )
 
 
+@app.post("/session/new")
+async def create_new_session():
+    """Initialize a fresh multi-turn conversational query session."""
+    new_session_id = session_manager.create_session()
+    return {"session_id": new_session_id, "status": "created"}
+
+
+@app.get("/session/{session_id}/history")
+async def get_session_history(session_id: str):
+    """Retrieve full query turn history for an active session."""
+    history = session_manager.get_session_history(session_id)
+    return {"session_id": session_id, "turns": history}
+
+
 @app.post("/query", response_model=QueryResponse)
 async def process_query(request: QueryRequest):
-    """Process natural language query through intent router -> retrieval -> response synthesis."""
+    """Process natural language query through intent router -> retrieval -> response synthesis with session context."""
     start_time = time.time()
     query_str = request.query.strip()
 
     if not query_str:
         raise HTTPException(status_code=400, detail="Query string cannot be empty.")
 
-    logger.info(f"Incoming query request: '{query_str}'")
+    # 1. Resolve active session & previous turn context
+    session_id, session = session_manager.get_or_create_session(request.session_id)
+    previous_turn = None
+    if request.is_follow_up:
+        previous_turn = session_manager.get_last_turn(session_id)
 
-    # 1. Route intent (non-blocking)
+    logger.info(f"Incoming query (Session: {session_id}, Follow-up: {request.is_follow_up}, Turn #{len(session.turns)+1}): '{query_str}'")
+
+    # 2. Route intent (non-blocking)
     try:
         intent = await asyncio.to_thread(intent_router.route, query_str)
     except Exception as e:
@@ -88,10 +109,16 @@ async def process_query(request: QueryRequest):
     generated_sql = None
     results = []
 
-    # 2. Execute retrieval path (non-blocking)
+    # 3. Execute retrieval path (non-blocking)
     if intent == IntentType.STRUCTURED:
         try:
-            generated_sql, results = await asyncio.to_thread(nl2sql_service.generate_and_execute, query_str)
+            generated_sql, results = await asyncio.to_thread(
+                nl2sql_service.generate_and_execute,
+                query_str,
+                previous_turn,
+                request.selected_row_context,
+                request.is_follow_up
+            )
         except Exception as e:
             logger.error(f"NL2SQL execution error: {e}")
             raise HTTPException(status_code=500, detail=f"Structured retrieval error: {str(e)}")
@@ -109,7 +136,17 @@ async def process_query(request: QueryRequest):
             logger.error(f"Semantic search execution error: {e}")
             raise HTTPException(status_code=500, detail=f"Semantic retrieval error: {str(e)}")
 
-    # 3. Synthesize natural language answer via Groq LLM (non-blocking)
+    # 4. Record completed turn into session manager
+    turn = session_manager.record_turn(
+        session_id=session_id,
+        query=query_str,
+        intent=intent.value,
+        generated_sql=generated_sql,
+        results=results,
+        selected_row_context=request.selected_row_context
+    )
+
+    # 5. Synthesize natural language answer via Groq LLM (non-blocking)
     total_records = len(results)
     sample_data = results[:20] if total_records > 20 else results
     synthesis_prompt = (
@@ -123,6 +160,7 @@ async def process_query(request: QueryRequest):
         f"3. If total records > 10, highlight the top 10 items in your answer and explicitly state the total count (e.g., 'Showing top 10 out of {total_records} total records retrieved; full dataset viewable below').\n"
         f"4. Do NOT speculate or claim that an attribute (such as gender) is missing if the retrieved data is produced from a filtered SQL query. Trust the database query results.\n"
     )
+
     try:
         synthesis_response = await asyncio.to_thread(synthesis_llm.invoke, synthesis_prompt)
         answer = synthesis_response.content.strip()
@@ -142,7 +180,10 @@ async def process_query(request: QueryRequest):
         generated_sql=generated_sql,
         results=display_results,
         answer=answer,
-        execution_time_ms=round(elapsed_ms, 2)
+        execution_time_ms=round(elapsed_ms, 2),
+        session_id=session_id,
+        turn_index=turn.turn_index,
+        parent_query=previous_turn.query if previous_turn else None
     )
 
 
@@ -153,9 +194,9 @@ async def transcribe_audio(file: UploadFile = File(...)):
         audio_bytes = await file.read()
         if not audio_bytes:
             raise HTTPException(status_code=400, detail="Empty audio file provided.")
-        text, lang, duration = await asyncio.to_thread(stt_service.transcribe_audio_bytes, audio_bytes)
+        text_res, lang, duration = await asyncio.to_thread(stt_service.transcribe_audio_bytes, audio_bytes)
         return TranscribeResponse(
-            text=text,
+            text=text_res,
             language=lang,
             duration=round(duration, 2)
         )
@@ -165,7 +206,11 @@ async def transcribe_audio(file: UploadFile = File(...)):
 
 
 @app.post("/query_audio", response_model=AudioQueryResponse)
-async def process_audio_query(file: UploadFile = File(...)):
+async def process_audio_query(
+    file: UploadFile = File(...),
+    session_id: str = None,
+    is_follow_up: bool = False
+):
     """Integrated voice pipeline: Audio Upload -> STT -> Intent Routing -> Retrieval -> Groq Synthesis."""
     start_time = time.time()
     try:
@@ -178,8 +223,12 @@ async def process_audio_query(file: UploadFile = File(...)):
         if not transcribed_text.strip():
             raise HTTPException(status_code=400, detail="No speech detected in audio file.")
 
-        # 2. Execute natural language query pipeline
-        query_req = QueryRequest(query=transcribed_text)
+        # 2. Execute natural language query pipeline with session context
+        query_req = QueryRequest(
+            query=transcribed_text,
+            session_id=session_id,
+            is_follow_up=is_follow_up
+        )
         query_resp = await process_query(query_req)
 
         elapsed_ms = (time.time() - start_time) * 1000.0
@@ -192,7 +241,9 @@ async def process_audio_query(file: UploadFile = File(...)):
             generated_sql=query_resp.generated_sql,
             results=query_resp.results,
             answer=query_resp.answer,
-            execution_time_ms=round(elapsed_ms, 2)
+            execution_time_ms=round(elapsed_ms, 2),
+            session_id=query_resp.session_id,
+            turn_index=query_resp.turn_index
         )
     except HTTPException:
         raise

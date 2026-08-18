@@ -20,6 +20,18 @@ class QueryRequest(BaseModel):
         description="Natural language query from user",
         example="Find me the product with the highest sales in the northern region"
     )
+    session_id: Optional[str] = Field(
+        default=None,
+        description="Active multi-turn session ID. If None, a new session is initialized."
+    )
+    is_follow_up: bool = Field(
+        default=False,
+        description="True if this query expands upon the previous query turn."
+    )
+    selected_row_context: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Target row entity data if user is drilling down on a specific row (e.g. Row 17, ProductID 862)."
+    )
 
 
 class QueryResponse(BaseModel):
@@ -29,6 +41,9 @@ class QueryResponse(BaseModel):
     results: List[Dict[str, Any]] = Field(default_factory=list, description="Raw retrieved records")
     answer: str = Field(..., description="Plain language synthesized answer")
     execution_time_ms: float = Field(..., description="Pipeline execution duration in milliseconds")
+    session_id: str = Field(..., description="Active session ID for follow-up turns")
+    turn_index: int = Field(default=1, description="Current turn index in the multi-turn session")
+    parent_query: Optional[str] = Field(default=None, description="Previous turn query text if follow-up")
 
 
 class TranscribeResponse(BaseModel):
@@ -46,6 +61,8 @@ class AudioQueryResponse(BaseModel):
     results: List[Dict[str, Any]] = Field(default_factory=list, description="Raw retrieved records")
     answer: str = Field(..., description="Plain language synthesized answer")
     execution_time_ms: float = Field(..., description="Total pipeline execution duration in milliseconds")
+    session_id: str = Field(..., description="Active session ID for follow-up turns")
+    turn_index: int = Field(default=1, description="Current turn index in the multi-turn session")
 
 
 class HealthResponse(BaseModel):

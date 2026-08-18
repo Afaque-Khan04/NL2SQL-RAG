@@ -175,18 +175,35 @@ d:\Workspace\AdvRAG\
 │   ├── embedding_service.py         # Local SentenceTransformer (BAAI/bge-base-en-v1.5)
 │   ├── intent_router.py             # Dynamic query intent router (Structured vs Semantic)
 │   ├── llm_client.py                # 4-tier Circuit Breaker LLM client
-│   ├── nl2sql_service.py            # Universal schema reflection & T-SQL generator
+│   ├── nl2sql_service.py            # Universal schema reflection, contextual drill-downs & T-SQL generator
+│   ├── session_manager.py           # Multi-turn conversational session history & context manager
 │   ├── semantic_search_service.py   # ChromaDB vector search interface
 │   ├── speech_to_text_service.py    # Faster-Whisper audio transcription engine
 │   └── sql_guard.py                 # Code-level T-SQL safety validator & comment stripper
-└── static/
-    ├── index.html                   # Lightweight web UI client
-    └── recorder.js                  # Audio recording client script
+├── frontend/                        # React + Vite Data Studio
+│   ├── src/components/DataGrid.jsx  # High-performance Data Studio Table with 1-click drill-downs
+│   ├── src/components/SessionBreadcrumbs.jsx # Thread sequence tracker & step navigation
+│   ├── src/components/QueryInput.jsx # Natural language input, voice STT & Follow-up mode switcher
+│   ├── src/components/MetricsBar.jsx # Execution latency, intent badge & CSV export
+│   ├── src/components/Navbar.jsx    # Widescreen header with Wide Mode toggle & API status
+│   └── src/components/Sidebar.jsx   # Collapsible query history & categorized query presets
+└── DB_integration.md                # Step-by-step database migration and embedding guide
 ```
 
 ---
 
-## 9. Getting Started / Quick Run
+## 9. Multi-Turn Session & Conversational Drill-Downs
+
+The system supports multi-turn database exploration chains (e.g. *Query 1: "Detailed sales report of 2013"* ➔ *Query 2: "Drill down on product 794"*):
+
+1. **Context-Aware Prompting**: Follow-up queries inject the parent query's SQL statement, schema context, and targeted row entities into the LLM prompt.
+2. **Deterministic Row Resolution**: When a user clicks a row in the table (or refers to a row), the client passes the exact primary key entity (`selected_row_context`) in the request payload.
+3. **Safety Guarantee**: Every follow-up query flows through the full LLM synthesis, `sql_guard` validation (comment stripping, keyword blacklists, single-statement enforcement), and executes via the restricted `rag_readonly` database role.
+4. **Session Breadcrumb Navigation**: Users can track the query chain (`#1` ➔ `#2` ➔ `#3`), jump back to any previous turn, or click **"New Session"** to start a clean independent query.
+
+---
+
+## 10. Getting Started / Quick Run
 
 ```bash
 # 1. Activate Virtual Environment
@@ -195,6 +212,6 @@ d:\Workspace\AdvRAG\
 # 2. Start FastAPI Backend (Port 8000)
 uvicorn main:app --reload
 
-# 3. Start Streamlit Interactive UI (Port 8501)
-streamlit run app.py
+# 3. Start React + Vite Data Studio (Port 5173)
+cd frontend && npm run dev
 ```

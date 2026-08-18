@@ -5,18 +5,26 @@
 const BASE_URL = 'http://localhost:8000';
 
 /**
- * Execute a natural language text query.
+ * Execute a natural language text query (independent or contextual follow-up).
  * @param {string} query 
+ * @param {string|null} sessionId
+ * @param {boolean} isFollowUp
+ * @param {Object|null} selectedRowContext
  * @returns {Promise<Object>}
  */
-export async function executeQuery(query) {
+export async function executeQuery(query, sessionId = null, isFollowUp = false, selectedRowContext = null) {
   try {
     const response = await fetch(`${BASE_URL}/query`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ query: query.trim() }),
+      body: JSON.stringify({ 
+        query: query.trim(),
+        session_id: sessionId,
+        is_follow_up: isFollowUp,
+        selected_row_context: selectedRowContext
+      }),
     });
 
     const data = await response.json();
@@ -36,12 +44,16 @@ export async function executeQuery(query) {
 /**
  * Execute a voice audio query (WAV/WEBM/MP3 Blob).
  * @param {Blob} audioBlob 
+ * @param {string|null} sessionId
+ * @param {boolean} isFollowUp
  * @returns {Promise<Object>}
  */
-export async function executeAudioQuery(audioBlob) {
+export async function executeAudioQuery(audioBlob, sessionId = null, isFollowUp = false) {
   try {
     const formData = new FormData();
     formData.append('file', audioBlob, 'recording.wav');
+    if (sessionId) formData.append('session_id', sessionId);
+    formData.append('is_follow_up', isFollowUp ? 'true' : 'false');
 
     const response = await fetch(`${BASE_URL}/query_audio`, {
       method: 'POST',
@@ -60,6 +72,23 @@ export async function executeAudioQuery(audioBlob) {
     console.error('API Audio Query Error:', err);
     throw err;
   }
+}
+
+/**
+ * Initialize a fresh session on backend.
+ * @returns {Promise<string>}
+ */
+export async function createNewSession() {
+  try {
+    const response = await fetch(`${BASE_URL}/session/new`, { method: 'POST' });
+    if (response.ok) {
+      const data = await response.json();
+      return data.session_id;
+    }
+  } catch (err) {
+    console.warn('Unable to create backend session, generating local fallback', err);
+  }
+  return `sess_${Math.random().toString(36).substring(2, 11)}`;
 }
 
 /**

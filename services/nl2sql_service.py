@@ -2,16 +2,19 @@
 NL2SQL Service: Universally introspects any connected SQL Server database schema at runtime,
 dynamically extracts tables, columns, types, and foreign keys via SQLAlchemy Inspector,
 and uses Groq LLM to generate accurate T-SQL queries validated via sql_guard.
+Supports multi-turn conversational drill-downs and query chaining.
 """
 
+import json
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # pyrefly: ignore [missing-import]
 from sqlalchemy import create_engine, text, inspect
 from config import settings
 from services.sql_guard import validate_sql_query
 from services.llm_client import get_llm
+from services.session_manager import TurnContext
 
 logger = logging.getLogger("nl2sql_service")
 
@@ -40,6 +43,37 @@ T-SQL Generation Rules:
 - When combining query results using `UNION` or `UNION ALL` where individual branches have `TOP` or `ORDER BY`, T-SQL strictly requires wrapping each branch inside a derived table / subquery (e.g. `SELECT * FROM (SELECT TOP 5 ... ORDER BY TotalSpent DESC) AS a UNION ALL SELECT * FROM (SELECT TOP 5 ... ORDER BY TotalMade DESC) AS b`). NEVER put `ORDER BY` directly before `UNION`.
 
 User Query: "{query}"
+
+Generated T-SQL Query:"""
+
+
+CONTEXTUAL_NL2SQL_PROMPT = """You are a T-SQL expert for Microsoft SQL Server.
+The user is having an interactive multi-turn session exploring the database.
+You are given the dynamic database schema, the PREVIOUS QUERY, the PREVIOUS GENERATED T-SQL, and optional TARGET ROW/ENTITY CONTEXT.
+
+Generate a single, valid, read-only T-SQL SELECT statement to answer the user's follow-up request.
+
+{schema_context}
+
+=== PREVIOUS SESSION CONTEXT ===
+Previous Query: "{previous_query}"
+Previous Generated T-SQL:
+{previous_sql}
+
+{row_context_section}
+================================
+
+T-SQL Follow-Up & Drill-Down Rules:
+- Return ONLY the raw SQL statement. Do NOT use markdown code formatting (no ```sql), no explanation, no comments.
+- Use T-SQL syntax (e.g. `TOP N` instead of `LIMIT N`).
+- Schema-Qualified Names: ALWAYS use full schema.table names (e.g. `Production.ProductInventory`, `Production.Product`, `Sales.SalesOrderDetail`, `Sales.SalesOrderHeader`).
+- Context Resolution Guidelines:
+  1. If the user asks to "drill down on [Entity/ID]" (e.g., ProductID 862, CustomerID 29620, SalesOrderID 49041), query the related detail, inventory, or order tables for that specific entity using `WHERE <EntityID> = <Value>` (e.g. `SELECT * FROM Production.ProductInventory WHERE ProductID = 862`).
+  2. If the user refers to a positional row (e.g., "Line 1", "Line 17", "Row 47", "the top item"), use the target entity IDs from the TARGET ROW CONTEXT section.
+  3. If the user asks to "filter further", "group by", or "order by" the previous dataset, wrap the Previous Generated T-SQL in a derived table (subquery) or append the appropriate WHERE/HAVING clause.
+- Ensure all string filters use `LIKE '%term%'` with case-insensitive matching.
+
+Follow-Up Query: "{query}"
 
 Generated T-SQL Query:"""
 
@@ -77,7 +111,6 @@ class NL2SQLService:
         """Strip collation and verbose decorators from SQLAlchemy type repr."""
         import re
         s = str(col_type)
-        # Remove COLLATE "..." clauses
         s = re.sub(r'\s*COLLATE\s+"[^"]*"', '', s)
         return s
 
@@ -116,7 +149,6 @@ class NL2SQLService:
                     columns = inspector.get_columns(table_name, schema=schema_name)
                     col_parts = []
                     for col in columns:
-                        # Skip internal columns (rowguid, ModifiedDate) to reduce noise
                         if col['name'] in ('rowguid', 'ModifiedDate'):
                             continue
                         pk_str = " PK" if col.get("primary_key") else ""
@@ -155,21 +187,50 @@ class NL2SQLService:
 
         return rows
 
-    def generate_and_execute(self, query_str: str) -> Tuple[str, List[Dict[str, Any]]]:
-        """Universally introspect database, generate T-SQL statement, and execute it."""
-        logger.info(f"Generating universal T-SQL for query: '{query_str}'")
-
+    def generate_and_execute(
+        self,
+        query_str: str,
+        previous_turn: Optional[TurnContext] = None,
+        selected_row_context: Optional[Dict[str, Any]] = None,
+        is_follow_up: bool = False
+    ) -> Tuple[str, List[Dict[str, Any]]]:
+        """Generate T-SQL statement (independently or with follow-up context) and execute it."""
         schema_context = self.get_dynamic_schema_context()
 
-        try:
+        # Check if this is a contextual follow-up turn
+        if is_follow_up and previous_turn and previous_turn.generated_sql:
+            logger.info(f"Generating contextual follow-up T-SQL for query: '{query_str}' (Parent Turn #{previous_turn.turn_index})")
+            
+            # Format row context section
+            row_context_section = ""
+            if selected_row_context:
+                row_context_section = f"Target Row Context (Selected by User):\n{json.dumps(selected_row_context, indent=2, default=str)}"
+            elif previous_turn.sample_rows:
+                # Include compact top-3 sample rows as reference
+                row_context_section = f"Sample Retrieved Rows from Previous Turn:\n{json.dumps(previous_turn.sample_rows[:3], indent=2, default=str)}"
+
+            prompt = CONTEXTUAL_NL2SQL_PROMPT.format(
+                schema_context=schema_context,
+                previous_query=previous_turn.query,
+                previous_sql=previous_turn.generated_sql,
+                row_context_section=row_context_section,
+                query=query_str
+            )
+        else:
+            logger.info(f"Generating independent universal T-SQL for query: '{query_str}'")
             prompt = UNIVERSAL_NL2SQL_PROMPT.format(schema_context=schema_context, query=query_str)
+
+        try:
             response = self.llm.invoke(prompt)
             raw_sql = response.content.strip()
         except Exception as e:
-            logger.error(f"Groq LLM T-SQL generation error: {e}")
+            logger.error(f"LLM T-SQL generation error: {e}")
             raise RuntimeError(f"Failed to generate T-SQL query via LLM: {e}") from e
 
+        # Layer 1 Safety Validation via SQL Guard (comment stripping, statement chaining check, keyword blacklist)
         validated_sql = validate_sql_query(raw_sql)
+        
+        # Layer 2 Read-Only Database Execution
         results = self.execute_raw_sql(validated_sql)
 
         return validated_sql, results

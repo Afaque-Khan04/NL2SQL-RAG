@@ -10,7 +10,12 @@ import {
   ChevronRight,
   Database,
   SlidersHorizontal,
-  MoveHorizontal
+  MoveHorizontal,
+  Target,
+  Sparkles,
+  Layers,
+  ShoppingBag,
+  PackageCheck
 } from 'lucide-react';
 
 /**
@@ -115,7 +120,13 @@ function renderCellValue(fieldName, value) {
   return <span className="text-slate-200">{String(value)}</span>;
 }
 
-const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
+const DataGrid = forwardRef(({ 
+  rawResults, 
+  intent, 
+  selectedRow, 
+  onSelectRow, 
+  onDrillDown 
+}, ref) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [currentPage, setCurrentPage] = useState(1);
@@ -252,8 +263,55 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
   const hasManyColumns = columns.length > 5;
 
   return (
-    <div className="w-full bg-slate-900/95 backdrop-blur-xl border border-slate-800 rounded-2xl overflow-hidden shadow-2xl shadow-black/50 transition-all flex flex-col">
+    <div className="w-full bg-slate-900/95 backdrop-blur-xl border border-slate-800 rounded-2xl overflow-hidden shadow-2xl shadow-black/50 transition-all flex flex-col space-y-0">
       
+      {/* 1-Click Interactive Row Drill-Down Action Bar */}
+      {selectedRow && onDrillDown && (
+        <div className="bg-gradient-to-r from-sky-950/80 via-slate-900 to-indigo-950/80 border-b border-sky-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs animate-fadeIn">
+          <div className="flex items-center gap-2 text-sky-200">
+            <Target className="w-4 h-4 text-sky-400" />
+            <span>
+              <strong>Selected Entity:</strong> {selectedRow.ProductName || selectedRow.product_name || `Row ID ${selectedRow.ProductID || selectedRow.SalesOrderID || ''}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {(selectedRow.ProductID || selectedRow.product_id) && (
+              <button
+                type="button"
+                onClick={() => onDrillDown(selectedRow, `Drill down on inventory stock levels for product ${selectedRow.ProductID || selectedRow.product_id}`)}
+                className="flex items-center gap-1 px-2.5 py-1 bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/40 text-sky-200 rounded-lg font-medium transition-all"
+              >
+                <PackageCheck className="w-3.5 h-3.5" />
+                <span>Drill Down Inventory</span>
+              </button>
+            )}
+
+            {(selectedRow.ProductID || selectedRow.product_id) && (
+              <button
+                type="button"
+                onClick={() => onDrillDown(selectedRow, `Show purchasing vendor orders for product ${selectedRow.ProductID || selectedRow.product_id}`)}
+                className="flex items-center gap-1 px-2.5 py-1 bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/40 text-indigo-200 rounded-lg font-medium transition-all"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Drill Down Purchasing</span>
+              </button>
+            )}
+
+            {(selectedRow.CustomerID || selectedRow.customer_id) && (
+              <button
+                type="button"
+                onClick={() => onDrillDown(selectedRow, `Show customer order history for customer ${selectedRow.CustomerID || selectedRow.customer_id}`)}
+                className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/40 text-emerald-200 rounded-lg font-medium transition-all"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Customer History</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Table Toolbar Header */}
       <div className="bg-slate-950/90 px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
         
@@ -319,7 +377,7 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
       </div>
 
       {/* Main Responsive & Scrollable Table Container */}
-      <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+      <div className="overflow-x-auto max-h-[580px] overflow-y-auto">
         <table className="w-full text-left border-collapse text-xs sm:text-sm">
           
           {/* Sticky Header */}
@@ -360,14 +418,20 @@ const DataGrid = forwardRef(({ rawResults, intent }, ref) => {
             {paginatedRows.map((row, rowIdx) => {
               const globalIndex = (currentPage - 1) * pageSize + rowIdx + 1;
               const paddingClass = isCompact ? 'py-1.5' : 'py-3';
+              const isRowSelected = selectedRow === row;
 
               return (
                 <tr
                   key={rowIdx}
-                  className="hover:bg-sky-500/[0.08] transition-colors duration-100 group"
+                  onClick={() => onSelectRow && onSelectRow(isRowSelected ? null : row)}
+                  className={`transition-colors duration-100 cursor-pointer group ${
+                    isRowSelected
+                      ? 'bg-sky-500/20 border-l-2 border-sky-400'
+                      : 'hover:bg-sky-500/[0.08]'
+                  }`}
                 >
                   {/* Sticky Index Column */}
-                  <td className={`px-3 ${paddingClass} text-center font-mono text-xs text-slate-500 group-hover:text-sky-400 sticky left-0 z-10 bg-slate-950/95 border-r border-slate-800/80`}>
+                  <td className={`px-3 ${paddingClass} text-center font-mono text-xs ${isRowSelected ? 'text-sky-300 font-bold' : 'text-slate-500'} group-hover:text-sky-400 sticky left-0 z-10 bg-slate-950/95 border-r border-slate-800/80`}>
                     {globalIndex}
                   </td>
                   {columns.map((col) => (
