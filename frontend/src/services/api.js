@@ -42,6 +42,35 @@ export async function executeQuery(query, sessionId = null, isFollowUp = false, 
 }
 
 /**
+ * Transcribe speech audio to text without running the full query.
+ * @param {Blob} audioBlob 
+ * @returns {Promise<Object>}
+ */
+export async function transcribeAudio(audioBlob) {
+  try {
+    const formData = new FormData();
+    formData.append('file', audioBlob, 'recording.wav');
+
+    const response = await fetch(`${BASE_URL}/transcribe`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      const errorDetail = data?.detail || data?.message || `Audio Transcription failed with status ${response.status}`;
+      throw new Error(errorDetail);
+    }
+
+    return data;
+  } catch (err) {
+    console.error('API Transcribe Error:', err);
+    throw err;
+  }
+}
+
+/**
  * Execute a voice audio query (WAV/WEBM/MP3 Blob).
  * @param {Blob} audioBlob 
  * @param {string|null} sessionId

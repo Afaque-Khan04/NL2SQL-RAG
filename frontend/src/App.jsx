@@ -75,9 +75,9 @@ export default function App() {
 
     try {
       const data = await executeQuery(
-        queryText, 
-        sessionId, 
-        followUpMode, 
+        queryText,
+        sessionId,
+        followUpMode,
         selectedRowContext
       );
 
@@ -98,7 +98,7 @@ export default function App() {
 
       setSessionTurns((prev) => [...prev, newTurn]);
       setActiveTurnIndex(data.turn_index);
-      
+
       // Auto-switch to follow-up mode for subsequent queries within this session
       setIsFollowUp(true);
       setSelectedRowContext(null); // Reset single-row target once consumed
@@ -169,7 +169,7 @@ export default function App() {
     setHistory([]);
     try {
       localStorage.removeItem('adv_rag_history');
-    } catch {}
+    } catch { }
   };
 
   const handleExportCsv = () => {
@@ -181,15 +181,15 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-sky-500/30 selection:text-white">
       {/* Top Navigation with Widescreen Layout & Sidebar Toggle */}
-      <Navbar 
-        health={health} 
-        sidebarOpen={sidebarOpen} 
-        onToggleSidebar={() => setSidebarOpen((prev) => !prev)} 
+      <Navbar
+        health={health}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
       />
 
       {/* Main Container - Expands to Widescreen Canvas */}
       <main className="flex-1 w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
-        
+
         {/* Active Multi-Turn Thread Breadcrumbs */}
         {sessionTurns.length > 0 && (
           <SessionBreadcrumbs
@@ -221,10 +221,10 @@ export default function App() {
 
         {/* Studio Content Grid */}
         <div className="flex flex-col lg:flex-row gap-5 items-start">
-          
+
           {/* Main Left/Center Tabular Studio (Spans full width when sidebar is collapsed) */}
           <div className="flex-1 w-full min-w-0 space-y-4">
-            
+
             {/* Execution Metrics & Toolbar */}
             {pipelineResult && (
               <MetricsBar
