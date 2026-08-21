@@ -6,11 +6,13 @@ import DataGrid from './components/DataGrid';
 import SessionBreadcrumbs from './components/SessionBreadcrumbs';
 import ErrorBanner from './components/ErrorBanner';
 import Sidebar from './components/Sidebar';
+import ThinkingIndicator from './components/ThinkingIndicator';
 import { executeQuery, executeAudioQuery, checkSystemHealth, createNewSession } from './services/api';
 
 export default function App() {
   const [health, setHealth] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [activeQueryText, setActiveQueryText] = useState('');
   const [error, setError] = useState(null);
   const [pipelineResult, setPipelineResult] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -64,11 +66,13 @@ export default function App() {
     setSelectedRowContext(null);
     setPipelineResult(null);
     setError(null);
+    setActiveQueryText('');
   };
 
   // Execute text query (handles both root queries and contextual follow-ups)
   const handleTextSubmit = async (queryText, forceFollowUp = null) => {
     setIsLoading(true);
+    setActiveQueryText(queryText);
     setError(null);
 
     const followUpMode = forceFollowUp !== null ? forceFollowUp : isFollowUp;
@@ -136,6 +140,7 @@ export default function App() {
   // Voice Query Submission
   const handleAudioSubmit = async (audioBlob) => {
     setIsLoading(true);
+    setActiveQueryText('Transcribing voice audio...');
     setError(null);
     try {
       const data = await executeAudioQuery(audioBlob, sessionId, isFollowUp);
@@ -225,8 +230,13 @@ export default function App() {
           {/* Main Left/Center Tabular Studio (Spans full width when sidebar is collapsed) */}
           <div className="flex-1 w-full min-w-0 space-y-4">
 
+            {/* Live Loading Indicator Skeleton */}
+            {isLoading && (
+              <ThinkingIndicator queryText={activeQueryText} />
+            )}
+
             {/* Execution Metrics & Toolbar */}
-            {pipelineResult && (
+            {!isLoading && pipelineResult && (
               <MetricsBar
                 result={pipelineResult}
                 onExportCsv={handleExportCsv}
@@ -234,14 +244,17 @@ export default function App() {
             )}
 
             {/* Primary Tabular Data Studio with Interactive Row Drill-Down */}
-            <DataGrid
-              ref={gridRef}
-              rawResults={pipelineResult?.results || []}
-              intent={pipelineResult?.intent}
-              selectedRow={selectedRowContext}
-              onSelectRow={setSelectedRowContext}
-              onDrillDown={handleDrillDown}
-            />
+            {!isLoading && (
+              <DataGrid
+                ref={gridRef}
+                rawResults={pipelineResult?.results || []}
+                intent={pipelineResult?.intent}
+                selectedRow={selectedRowContext}
+                onSelectRow={setSelectedRowContext}
+                onDrillDown={handleDrillDown}
+                hasExecutedQuery={!!pipelineResult}
+              />
+            )}
 
           </div>
 

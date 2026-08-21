@@ -33,12 +33,13 @@ T-SQL Generation Rules:
 - Pay STRICT attention to sorting instructions: If the user requests 'order by X DESC' or 'highest first', include `ORDER BY <column_or_alias> DESC`. If 'order by X ASC' or 'lowest first', include `ORDER BY <column_or_alias> ASC`.
 - For text/string filtering (e.g. region names, category names, product names), ALWAYS use case-insensitive wildcard matching with LIKE (e.g. `Name LIKE '%Mountain%'`). NEVER use exact string equality.
 - Join tables appropriately using foreign key relationships defined in the schema.
-- Use meaningful aliases and include proper `GROUP BY` when using aggregate functions (`SUM`, `AVG`, `COUNT`, `MAX`, `MIN`). Include all non-aggregated SELECT columns in the `GROUP BY` clause.
-- For high-cardinality group queries (e.g. grouping by SalesOrderID, ProductID, CustomerID) where the user does not specify a count limit, default to `TOP 100` (or `TOP 500`) with an `ORDER BY` clause to return top meaningful results instead of millions of unranked rows.
+- Row Limit & TOP Rules: Use `TOP N` (e.g. `TOP 5`, `TOP 10`, `TOP 20`) ONLY when the user explicitly requests a specific count, limit, or ranking (e.g., "top 5 products", "highest 10 sales", "first 3 vendors"). For general reporting, listing, or detail queries without an explicit count (e.g., "detailed sales report for 2013", "all customers in Texas", "inventory list"), do NOT add an artificial TOP limit—return all matching records with an appropriate `ORDER BY` clause.
 - When querying sales data, the key tables are: `Sales.SalesOrderHeader` (order-level info: OrderDate, TotalDue, CustomerID, SalesPersonID) and `Sales.SalesOrderDetail` (line items: ProductID, OrderQty, UnitPrice, LineTotal). Join them on SalesOrderID.
 - For salesperson names, titles, and performance, use `Sales.vSalesPerson` (contains FirstName, LastName, JobTitle, SalesYTD, TerritoryName) or join `Sales.SalesPerson` to `Sales.vSalesPerson` on BusinessEntityID.
 - For customer names and demographic locations, use `Sales.vIndividualCustomer` (contains FirstName, LastName, City, StateProvinceName, CountryRegionName) or `Sales.Customer`.
 - For product info, use `Production.Product` and join to `Production.ProductSubcategory` and `Production.ProductCategory` for hierarchy.
+- Important note on ProductCategory names in AdventureWorks: The 4 categories are 'Accessories', 'Bikes', 'Clothing', 'Components'. When the user queries for 'accessories' or 'accessory', ALWAYS use `LIKE '%Access%'` or `LIKE '%Accessories%'` (never singular `%Accessory%`). When querying for 'clothing', use `LIKE '%Cloth%'`.
+- For 'most popular', 'top selling', or 'highest sales' products/categories, join `Sales.SalesOrderDetail` and rank by `SUM(OrderQty) DESC` or `SUM(LineTotal) DESC`.
 - For purchasing, use `Purchasing.PurchaseOrderHeader` and `Purchasing.PurchaseOrderDetail`, joining to `Purchasing.Vendor` for vendor info.
 - When combining query results using `UNION` or `UNION ALL` where individual branches have `TOP` or `ORDER BY`, T-SQL strictly requires wrapping each branch inside a derived table / subquery (e.g. `SELECT * FROM (SELECT TOP 5 ... ORDER BY TotalSpent DESC) AS a UNION ALL SELECT * FROM (SELECT TOP 5 ... ORDER BY TotalMade DESC) AS b`). NEVER put `ORDER BY` directly before `UNION`.
 
@@ -72,6 +73,8 @@ T-SQL Follow-Up & Drill-Down Rules:
   2. If the user refers to a positional row (e.g., "Line 1", "Line 17", "Row 47", "the top item"), use the target entity IDs from the TARGET ROW CONTEXT section.
   3. If the user asks to "filter further", "group by", or "order by" the previous dataset, wrap the Previous Generated T-SQL in a derived table (subquery) or append the appropriate WHERE/HAVING clause.
 - Ensure all string filters use `LIKE '%term%'` with case-insensitive matching.
+- Row Limit Rules: Use `TOP N` only when the user explicitly asks for a count/rank (e.g. "top 5"). For general filter or detail drill-downs without a count, do not add an artificial TOP clause.
+- Category Names Note: In AdventureWorks, categories are 'Accessories', 'Bikes', 'Clothing', 'Components'. Always use `LIKE '%Access%'` or `LIKE '%Accessories%'` (never singular `%Accessory%`).
 
 Follow-Up Query: "{query}"
 

@@ -125,7 +125,8 @@ const DataGrid = forwardRef(({
   intent, 
   selectedRow, 
   onSelectRow, 
-  onDrillDown 
+  onDrillDown,
+  hasExecutedQuery = false
 }, ref) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
@@ -247,6 +248,20 @@ const DataGrid = forwardRef(({
   };
 
   if (rows.length === 0) {
+    if (hasExecutedQuery) {
+      return (
+        <div className="w-full bg-slate-900/40 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-10 flex flex-col items-center justify-center text-center shadow-xl animate-fadeIn">
+          <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-400 mb-3 shadow-inner">
+            <Inbox className="w-7 h-7" />
+          </div>
+          <h3 className="text-sm font-semibold text-slate-200">No Records Found</h3>
+          <p className="text-xs text-slate-400 mt-1 max-w-md leading-relaxed">
+            The query executed successfully, but 0 records matched the specified filter criteria in the database.
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="w-full bg-slate-900/40 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-14 flex flex-col items-center justify-center text-center shadow-xl">
         <div className="p-4 bg-slate-800/70 border border-slate-700/50 rounded-2xl text-slate-400 mb-4 shadow-inner">

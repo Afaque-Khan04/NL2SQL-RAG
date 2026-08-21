@@ -55,7 +55,6 @@ intent_router = IntentRouter()
 nl2sql_service = NL2SQLService()
 semantic_search_service = SemanticSearchService()
 stt_service = SpeechToTextService()
-synthesis_llm = get_llm(temperature=0.3, reasoning_effort="low")
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -146,30 +145,12 @@ async def process_query(request: QueryRequest):
         selected_row_context=request.selected_row_context
     )
 
-    # 5. Synthesize natural language answer via Groq LLM (non-blocking)
+    # 5. Natural language response metadata (synthesis LLM disabled since UI uses pure tabular grid)
     total_records = len(results)
-    sample_data = results[:20] if total_records > 20 else results
-    synthesis_prompt = (
-        f"You are a helpful business intelligence assistant.\n"
-        f"User Query: {query_str}\n"
-        f"Total Retrieved Records Count: {total_records}\n"
-        f"Retrieved Data ({intent.value} path, sample/top items): {sample_data}\n\n"
-        f"Synthesis Rules:\n"
-        f"1. Strictly maintain the exact ranking/sorting order present in the retrieved data (e.g. highest to lowest if DESC).\n"
-        f"2. Summarize key insights clearly in plain language using markdown bullets or tables.\n"
-        f"3. If total records > 10, highlight the top 10 items in your answer and explicitly state the total count (e.g., 'Showing top 10 out of {total_records} total records retrieved; full dataset viewable below').\n"
-        f"4. Do NOT speculate or claim that an attribute (such as gender) is missing if the retrieved data is produced from a filtered SQL query. Trust the database query results.\n"
-    )
+    answer = f"Successfully retrieved {total_records} records from database via {intent.value} query."
 
-    try:
-        synthesis_response = await asyncio.to_thread(synthesis_llm.invoke, synthesis_prompt)
-        answer = synthesis_response.content.strip()
-    except Exception as e:
-        logger.error(f"LLM synthesis error: {e}")
-        raise HTTPException(status_code=500, detail=f"Response synthesis failed: {str(e)}")
-
-    # Bounded UI results cap to prevent Streamlit MessageSizeError (max 200MB WebSocket payload limit)
-    MAX_UI_RESULTS = 500
+    # Safety ceiling to protect against accidental million-row runaway Cartesian joins
+    MAX_UI_RESULTS = 50000
     display_results = results[:MAX_UI_RESULTS] if len(results) > MAX_UI_RESULTS else results
 
     elapsed_ms = (time.time() - start_time) * 1000.0
