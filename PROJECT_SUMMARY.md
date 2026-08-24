@@ -6,7 +6,7 @@
 
 **Advanced RAG System (SQL-based)** is an enterprise-grade, natural language and voice-driven data retrieval platform. It enables business users, analysts, and developers to explore relational database records and semantic product catalogs using plain English text or spoken voice—eliminating the need to manually write complex SQL queries.
 
-The platform combines a **Universal Text-to-SQL (NL2SQL) engine** over **Microsoft SQL Server 2022 (`AdventureWorks2022`)**, a **local ChromaDB vector store** for qualitative catalog descriptions, an **intelligent 4-tier LLM Circuit Breaker**, and **local speech-to-text transcription via Faster-Whisper**.
+The platform combines a **Universal Text-to-SQL (NL2SQL) engine** over **Microsoft SQL Server 2022 (`AdventureWorks2022`)**, a **local ChromaDB vector store** for qualitative catalog descriptions, an **intelligent 4-tier LLM Circuit Breaker**, **local speech-to-text transcription via Faster-Whisper**, and a **modern React 19 + Vite Data Studio interface** with multi-turn session chaining and 1-click contextual drill-downs.
 
 ---
 
@@ -41,7 +41,7 @@ The platform combines a **Universal Text-to-SQL (NL2SQL) engine** over **Microso
                                                        │
                                           ┌────────────▼────────────┐
                                           │ High-Performance Grid   │
-                                          │ (AG-Grid / Data Studio) │
+                                          │ (React 19 Data Studio)  │
                                           └─────────────────────────┘
 ```
 
@@ -50,7 +50,7 @@ The platform combines a **Universal Text-to-SQL (NL2SQL) engine** over **Microso
 ## 3. Key Components & Subsystems
 
 ### 3.1. Universal NL2SQL Engine (`services/nl2sql_service.py`)
-- **Dynamic Schema Introspection:** Reflects active database tables, columns, primary keys, and foreign keys across `Sales`, `Production`, and `Purchasing` schemas at runtime into a compact ~2,150-token schema context.
+- **Dynamic Schema Introspection:** Reflects active database tables, columns, primary keys, and foreign keys across `Sales`, `Production`, and `Purchasing` schemas at runtime into a compact ~2,150-token schema context with in-memory caching.
 - **Enterprise Views Inclusion:** Automatically indexes high-value human-readable business views (`Sales.vSalesPerson`, `Sales.vIndividualCustomer`).
 - **Dialect Optimization:** Enforces Microsoft SQL Server rules (e.g. `TOP N`, derived table subqueries for `UNION ALL` with `ORDER BY`, exact category naming rules for `Accessories`, `Bikes`, `Clothing`, `Components`).
 
@@ -70,7 +70,11 @@ The platform combines a **Universal Text-to-SQL (NL2SQL) engine** over **Microso
 
 ### 3.4. Speech-to-Text Service (`services/speech_to_text_service.py`)
 - **Engine:** `faster-whisper` (`small` model, `int8` CPU quantization).
-- **Latency:** Transcribes audio files (WAV, MP3, WEBM) in **< 500 ms** with automatic language detection.
+- **Latency:** Transcribes audio streams (WAV, MP3, WEBM) in **< 500 ms** in-memory with automatic language detection.
+
+### 3.5. Multi-Turn Session Manager (`services/session_manager.py`)
+- **In-Memory Thread-Safe Session Store:** Tracks conversational history, previous query SQL, sample retrieved rows, and targeted entity contexts with sliding TTL expiration.
+- **Contextual Query Chaining:** Automatically bridges multi-turn drill-downs (e.g., Query 1: *"Detailed sales report 2013"* ➔ Query 2: *"Drill down on product 794"*).
 
 ---
 
@@ -81,7 +85,7 @@ The system features a **dynamic, multi-cause Circuit Breaker** (`services/llm_cl
 ```
 [Incoming Request] ──► [Tier 0: Groq] (Active) ──► Ultra-Fast Execution (~2.67s)
                              │ (On 429 / 503 / Failure)
-                             ▼ Trips 45s Cooldown (<5ms)
+                             ▼ Trips Dynamic Cooldown (<5ms)
                        [Tier 1: OpenRouter Nemotron] ──► Fallback Execution
                              │ (On Failure)
                              ▼ Trips Cooldown
@@ -96,7 +100,7 @@ The system features a **dynamic, multi-cause Circuit Breaker** (`services/llm_cl
 | Tier | Provider & Model | Standalone Score | Avg Latency | Rate Limit Profile | Role |
 |:---:|---|:---:|:---:|---|---|
 | **0** | **Groq** (`openai/gpt-oss-120b`) | **11 / 12 (91.7%)** | **18.54s** *(2.67s fast-path)* | **High RPM / 0 rate limit errors** | 🥇 **Primary Engine** |
-| **1** | **OpenRouter** (`nemotron-3-ultra:free`) | **11 / 12 (91.7%)** | 26.77s | Free tier (needs 15s pacing) | 🥈 **Tier-1 Fallback** |
+| **1** | **OpenRouter** (`nvidia/nemotron-3-ultra-550b-a55b:free`) | **11 / 12 (91.7%)** | 26.77s | Free tier (needs 15s pacing) | 🥈 **Tier-1 Fallback** |
 | **2** | **NVIDIA NIM** (`minimaxai/minimax-m3`) | **3 / 12** *(10/12 w/ breaker)* | 35.06s *(8.89s fast-path)* | Strict ~4k TPM / 2–4 RPM limit | 🥉 **Tier-2 Fallback** |
 | **3** | **Google Gemini** (`gemini-3.7-flash`) | *Connected* | ~3.0s | **5 RPM & 20 RPD hard cap** | 🚨 **Emergency Failover** |
 
@@ -112,44 +116,54 @@ The system features a **dynamic, multi-cause Circuit Breaker** (`services/llm_cl
 
 ---
 
-## 6. UI Scope & Modernization Roadmap
+## 6. Frontend UI Architecture (React 19 Data Studio)
 
-### 6.1. Shift to Pure Data Studio Model
-The target interface shifts away from verbose natural language summaries toward a **high-productivity SQL Data Explorer / Studio** (resembling a modern, web-based TablePlus / DBeaver / Metabase driven by Natural Language).
+The system includes an operational, developer-centric **SQL Data Studio** built with **React 19, Vite, and Tailwind CSS 4**:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│  [ Top Bar ]: Search Bar (Natural Language + Voice Mic 🎙️) | Query Latency | Row Count    │
+│  [ Navbar ]: Brand Title | API & DB Status Pill | Sidebar Toggle | Wide Mode Canvas      │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│  [ Session Breadcrumbs ]: Turn #1 ➔ Turn #2 ➔ Turn #3 | Active Step Jump | New Session  │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│  [ Top Query Bar ]: Natural Language Input | Live Mic 🎙️ | Follow-up Mode | Presets     │
 ├────────────────────────────┬─────────────────────────────────────────────────────────────┤
-│  [ Left Sidebar ]          │  [ Top Panel ]: Generated T-SQL Inspector (Monaco Editor)   │
-│  - Query History           ├─────────────────────────────────────────────────────────────┤
-│  - Starred / Saved Queries │  [ Bottom Panel ]: High-Performance SQL Data Grid (AG-Grid) │
-│  - Database Schema Tree    │    - 50,000+ row virtualized scroll                         │
-│  - Quick Preset Queries    │    - Column Pinning (Freeze), Column Filters, Multi-Sort    │
-│                            │    - 1-Click Excel / CSV / Clipboard Export                 │
+│  [ Main Data Studio ]      │  [ Collapsible Right Sidebar ]                              │
+│  - Live Thinking Skeleton  │  - Interactive Query History (with 1-click rerun)          │
+│  - Execution Metrics Bar   │  - Categorized Query Presets (Sales, Products, Vendors)     │
+│  - Generated T-SQL Drawer  │                                                             │
+│  - 1-Click Drill-Down Bar  │                                                             │
+│  - Interactive Data Grid:  │                                                             │
+│    * Dynamic Cell Types    │                                                             │
+│    * Multi-Column Sort     │                                                             │
+│    * Instant Table Search  │                                                             │
+│    * Compact View Switcher │                                                             │
+│    * 1-Click CSV Export    │                                                             │
+│    * Pagination Controls   │                                                             │
 └────────────────────────────┴─────────────────────────────────────────────────────────────┘
 ```
 
-### 6.2. Recommended UI Technology Stack
-
-| Layer | Recommended Technology | Why Chosen |
-|---|---|---|
-| **Frontend Framework** | **React (Vite) + Tailwind CSS + shadcn/ui** | Clean, dark-mode developer aesthetics; rich ecosystem for AI and developer tooling. |
-| **Tabular Data Grid** | **`ag-grid-react` (`ag-grid-community` MIT)** | **Industry standard** for database clients; virtualized DOM renders 50k+ rows at 60 FPS; built-in column pinning, multi-sort, resizing, and CSV export. |
-| **SQL Syntax Editor** | **`@monaco-editor/react`** | The VS Code editor engine; provides read-only T-SQL syntax highlighting, line numbers, and format copy. |
-| **Audio Recording** | **`RecordRTC` / `wavesurfer.js`** | Microphone recording with live audio waveform visualization before sending to `/query_audio`. |
-| **Data Export** | **`xlsx` (SheetJS) / `file-saver`** | Client-side 1-click export to `.xlsx`, `.csv`, or formatted JSON. |
+### UI Components & Implementations:
+- **`DataGrid.jsx`**: High-performance interactive tabular grid featuring smart cell formatting (emerald currency, cyan numeric metrics, ID pill badges, similarity scores, date formatters), multi-column sorting, text filtering, view density toggle, and 1-click drill-down actions (`Drill Down Inventory`, `Drill Down Purchasing`, `Customer History`).
+- **`SessionBreadcrumbs.jsx`**: Visual query turn chain enabling users to trace multi-turn query history, jump back to any previous turn state, or start a fresh session.
+- **`QueryInput.jsx`**: Dual input bar with text typing, audio recording via browser `MediaRecorder`, follow-up query toggle, and selected row context indicator.
+- **`MetricsBar.jsx` & `SqlInspector.jsx`**: Execution latency badges (ms), intent tags, total row counters, generated T-SQL inspector, and CSV export.
+- **`ThinkingIndicator.jsx`**: Animated loading state with progress phases during query execution.
+- **`Sidebar.jsx`**: Collapsible drawer holding local query history and curated preset queries by business domain.
 
 ---
 
 ## 7. Backend API Specification
 
-| Method | Endpoint | Description | Request Body | Response Payload |
+| Method | Endpoint | Description | Request Body / Parameters | Response Payload |
 |---|---|---|---|---|
-| `POST` | `/query` | Execute natural language query | `{"query": "string"}` | `intent`, `generated_sql`, `results` (JSON array), `execution_time_ms` |
-| `POST` | `/transcribe` | Audio file to text | `multipart/form-data` (file) | `text`, `language`, `duration` |
-| `POST` | `/query_audio` | Direct voice to data | `multipart/form-data` (file) | `transcribed_text`, `intent`, `generated_sql`, `results`, `execution_time_ms` |
-| `GET` | `/health` | System health probe | *None* | `status`, `database`, `vector_store`, `active_llm_provider` |
+| `POST` | `/query` | Execute natural language query (independent or follow-up) | `QueryRequest` (`query`, `session_id`, `is_follow_up`, `selected_row_context`) | `query`, `intent`, `generated_sql`, `results`, `answer`, `execution_time_ms`, `session_id`, `turn_index`, `parent_query` |
+| `POST` | `/query_audio` | Voice-to-Data pipeline (STT ➔ Routing ➔ Retrieval) | `multipart/form-data` (`file`, `session_id`, `is_follow_up`) | `transcribed_text`, `language`, `audio_duration_seconds`, `intent`, `generated_sql`, `results`, `answer`, `execution_time_ms`, `session_id`, `turn_index` |
+| `POST` | `/transcribe` | Transcribe speech audio to text only | `multipart/form-data` (`file`) | `text`, `language`, `duration` |
+| `POST` | `/session/new` | Initialize fresh multi-turn conversational session | *None* | `session_id`, `status` |
+| `GET` | `/session/{session_id}/history` | Retrieve full query turn sequence for a session | `session_id` path param | `session_id`, `turns` (array of `TurnContext`) |
+| `GET` | `/health` | System health and data source status probe | *None* | `status`, `database`, `vector_store` |
+| `GET` | `/` | Serve static Web UI home page | *None* | HTML file response (`static/index.html`) |
 
 ---
 
@@ -159,19 +173,29 @@ The target interface shifts away from verbose natural language summaries toward 
 d:\Workspace\AdvRAG\
 ├── .env.example                     # Sanitized configuration template for GitHub
 ├── .gitignore                       # Git exclusion rules (protects .env, chroma_db, venv)
-├── PROJECT_SUMMARY.md               # This project architecture & scope document
+├── DB_integration.md                # Comprehensive database migration and dialect guide
+├── PROJECT_SUMMARY.md               # Master project architecture & summary blueprint
 ├── References/
 │   └── benchmark_comparison.md      # Multi-provider benchmark & performance report
-├── api_models.py                    # Pydantic request/response schemas
+├── api_models.py                    # Pydantic request/response schemas for FastAPI
 ├── app.py                           # Streamlit interactive UI prototype
-├── config.py                        # Centralized Pydantic application settings
+├── config.py                        # Centralized Pydantic application settings & connection builders
 ├── main.py                          # FastAPI application backend entrypoint
-├── requirements.txt                 # Python dependency specifications
+├── requirements.txt                 # Python backend dependency specifications
+├── static/
+│   └── index.html                   # Lightweight standalone demo UI
 ├── data/
+│   ├── bootstrap_schema.py          # Database schema bootstrapping script
+│   ├── chroma_db/                   # Persistent local Chroma vector database directory
+│   ├── create_database.sql          # SQL Server database creation script
+│   ├── create_readonly_login.sql    # Security script for rag_readonly login
 │   ├── index_chroma.py              # ChromaDB vector indexer for AdventureWorks2022
-│   ├── create_database.sql          # DB initialization script
-│   └── create_readonly_login.sql    # Security role script for rag_readonly login
+│   └── seed_data.py                 # Data seeding utility script
+├── db/
+│   ├── __init__.py                  # DB package initialization
+│   └── models.py                    # SQLAlchemy ORM models for AdventureWorks tables
 ├── services/
+│   ├── __init__.py                  # Services package initialization
 │   ├── embedding_service.py         # Local SentenceTransformer (BAAI/bge-base-en-v1.5)
 │   ├── intent_router.py             # Dynamic query intent router (Structured vs Semantic)
 │   ├── llm_client.py                # 4-tier Circuit Breaker LLM client
@@ -180,14 +204,26 @@ d:\Workspace\AdvRAG\
 │   ├── semantic_search_service.py   # ChromaDB vector search interface
 │   ├── speech_to_text_service.py    # Faster-Whisper audio transcription engine
 │   └── sql_guard.py                 # Code-level T-SQL safety validator & comment stripper
-├── frontend/                        # React + Vite Data Studio
-│   ├── src/components/DataGrid.jsx  # High-performance Data Studio Table with 1-click drill-downs
-│   ├── src/components/SessionBreadcrumbs.jsx # Thread sequence tracker & step navigation
-│   ├── src/components/QueryInput.jsx # Natural language input, voice STT & Follow-up mode switcher
-│   ├── src/components/MetricsBar.jsx # Execution latency, intent badge & CSV export
-│   ├── src/components/Navbar.jsx    # Widescreen header with Wide Mode toggle & API status
-│   └── src/components/Sidebar.jsx   # Collapsible query history & categorized query presets
-└── DB_integration.md                # Step-by-step database migration and embedding guide
+└── frontend/                        # React 19 + Vite Data Studio
+    ├── index.html                   # HTML template
+    ├── package.json                 # Frontend dependencies (React 19, Tailwind 4, AG-Grid)
+    ├── vite.config.js               # Vite configuration with backend proxy
+    └── src/
+        ├── App.jsx                  # Main Data Studio layout & session orchestration
+        ├── index.css                # Global Tailwind CSS 4 design tokens
+        ├── main.jsx                 # React root mounting
+        ├── components/
+        │   ├── DataGrid.jsx         # High-performance Data Studio Table with 1-click drill-downs
+        │   ├── ErrorBanner.jsx      # Error alert notification banner
+        │   ├── MetricsBar.jsx       # Execution latency, intent badge & CSV export
+        │   ├── Navbar.jsx           # Widescreen header with API health status
+        │   ├── QueryInput.jsx       # Natural language input, voice STT & Follow-up mode switcher
+        │   ├── SessionBreadcrumbs.jsx # Thread sequence tracker & step navigation
+        │   ├── Sidebar.jsx          # Collapsible query history & categorized query presets
+        │   ├── SqlInspector.jsx     # Generated T-SQL syntax viewer drawer
+        │   └── ThinkingIndicator.jsx # Live pipeline execution progress skeleton
+        └── services/
+            └── api.js               # Frontend API client module for FastAPI backend
 ```
 
 ---
@@ -203,7 +239,9 @@ The system supports multi-turn database exploration chains (e.g. *Query 1: "Deta
 
 ---
 
-## 10. Getting Started / Quick Run
+## 10. Getting Started & Running
+
+### 10.1. Local Development Run
 
 ```bash
 # 1. Activate Virtual Environment
@@ -214,4 +252,14 @@ uvicorn main:app --reload
 
 # 3. Start React + Vite Data Studio (Port 5173)
 cd frontend && npm run dev
+```
+
+### 10.2. Production Build
+
+```bash
+# 1. Build React Frontend
+cd frontend && npm run build
+
+# 2. Run Production Backend with Gunicorn/Uvicorn
+gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
 ```

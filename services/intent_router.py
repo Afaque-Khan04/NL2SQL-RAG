@@ -45,7 +45,9 @@ class IntentRouter:
         structured_keywords = [
             "highest", "lowest", "total", "revenue", "sales", "average", "sum",
             "count", "top", "bottom", "max", "min", "region", "category", "order by",
-            "quantity", "price"
+            "quantity", "price", "drill down", "drill-down", "drilldown", "drill into",
+            "details of", "details for", "details on", "breakdown", "information on this",
+            "information about this", "about this product", "about this row", "this entity"
         ]
         if any(kw in q for kw in structured_keywords):
             logger.info("Fallback classified intent: STRUCTURED")
@@ -58,12 +60,15 @@ class IntentRouter:
         """Classify user query into structured or semantic intent using fast LLM classification."""
         logger.info(f"Routing intent for query: '{query}'")
 
-        # Fast keyword check for obvious quantitative/aggregation queries
+        # Fast keyword check for obvious quantitative, aggregation, or drill-down queries
         q_lower = query.lower()
         strict_structured_markers = [
             "top ", "top-", "highest", "lowest", "total sales", "total revenue", "revenue in",
             "sum(", "count(", "order by", "most expensive", "cheapest", "how many", "quantity sold",
-            "sales in 20", "orders placed", "list price", "total spent"
+            "sales in 20", "orders placed", "list price", "total spent", "drill down", "drilldown",
+            "drill-down", "drill into", "breakdown", "details of this", "details on this",
+            "details for this", "details of product", "details for product", "information about this",
+            "information on this", "about this product", "about this item"
         ]
         if any(marker in q_lower for marker in strict_structured_markers):
             logger.info("Classified intent via fast rule: STRUCTURED")

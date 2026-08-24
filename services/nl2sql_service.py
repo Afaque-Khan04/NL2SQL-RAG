@@ -200,22 +200,23 @@ class NL2SQLService:
         """Generate T-SQL statement (independently or with follow-up context) and execute it."""
         schema_context = self.get_dynamic_schema_context()
 
-        # Check if this is a contextual follow-up turn
-        if is_follow_up and previous_turn and previous_turn.generated_sql:
-            logger.info(f"Generating contextual follow-up T-SQL for query: '{query_str}' (Parent Turn #{previous_turn.turn_index})")
+        # Check if this is a contextual follow-up turn or has targeted row context
+        if (is_follow_up and previous_turn and previous_turn.generated_sql) or selected_row_context:
+            parent_turn_info = f"Parent Turn #{previous_turn.turn_index}" if previous_turn else "Row Entity Drilldown"
+            logger.info(f"Generating contextual follow-up T-SQL for query: '{query_str}' ({parent_turn_info})")
             
             # Format row context section
             row_context_section = ""
             if selected_row_context:
                 row_context_section = f"Target Row Context (Selected by User):\n{json.dumps(selected_row_context, indent=2, default=str)}"
-            elif previous_turn.sample_rows:
+            elif previous_turn and previous_turn.sample_rows:
                 # Include compact top-3 sample rows as reference
                 row_context_section = f"Sample Retrieved Rows from Previous Turn:\n{json.dumps(previous_turn.sample_rows[:3], indent=2, default=str)}"
 
             prompt = CONTEXTUAL_NL2SQL_PROMPT.format(
                 schema_context=schema_context,
-                previous_query=previous_turn.query,
-                previous_sql=previous_turn.generated_sql,
+                previous_query=previous_turn.query if previous_turn else "Targeted database entity row selection",
+                previous_sql=previous_turn.generated_sql if previous_turn else "SELECT * FROM previous_table",
                 row_context_section=row_context_section,
                 query=query_str
             )

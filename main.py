@@ -99,11 +99,16 @@ async def process_query(request: QueryRequest):
     logger.info(f"Incoming query (Session: {session_id}, Follow-up: {request.is_follow_up}, Turn #{len(session.turns)+1}): '{query_str}'")
 
     # 2. Route intent (non-blocking)
-    try:
-        intent = await asyncio.to_thread(intent_router.route, query_str)
-    except Exception as e:
-        logger.error(f"Intent routing error: {e}")
-        raise HTTPException(status_code=500, detail=f"Intent routing failed: {str(e)}")
+    # If the user has selected a specific table row entity to drill down on, enforce structured relational query
+    if request.selected_row_context:
+        intent = IntentType.STRUCTURED
+        logger.info("Targeting active row entity context -> Intent locked to STRUCTURED")
+    else:
+        try:
+            intent = await asyncio.to_thread(intent_router.route, query_str)
+        except Exception as e:
+            logger.error(f"Intent routing error: {e}")
+            raise HTTPException(status_code=500, detail=f"Intent routing failed: {str(e)}")
 
     generated_sql = None
     results = []
