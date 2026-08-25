@@ -5,9 +5,11 @@
 .env.*
 *.env
 !.env.example
+.streamlit/secrets.toml
+secrets.toml
 
 # ==========================================
-# Virtual Environments
+# Virtual Environments & Python Builds
 # ==========================================
 venv/
 .venv/
@@ -15,9 +17,13 @@ env/
 ENV/
 env.bak/
 venv.bak/
+build/
+dist/
+*.egg-info/
+*.egg
 
 # ==========================================
-# Python Bytecode & Cache
+# Python Bytecode & Test Caches
 # ==========================================
 __pycache__/
 *.py[cod]
@@ -30,11 +36,32 @@ __pycache__/
 htmlcov/
 
 # ==========================================
+# Node.js & React Frontend Artifacts
+# ==========================================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+.npm/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.local
+
+# ==========================================
 # ChromaDB & Vector Store Data
 # ==========================================
 data/chroma_db/
 chroma_db/
 *.sqlite3
+*.sqlite3-journal
+*.sqlite
+*.db
+*.db-journal
+chroma.sqlite3
 *.bin
 
 # ==========================================
@@ -45,6 +72,7 @@ chroma_db/
 *.webm
 *.ogg
 *.m4a
+recording.wav
 temp_audio*
 
 # ==========================================
@@ -55,12 +83,15 @@ hf_models/
 *.onnx
 
 # ==========================================
-# Logs & System Artifacts
+# Logs & OS System Artifacts
 # ==========================================
 *.log
 logs/
 .DS_Store
 Thumbs.db
+Desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
 
 # ==========================================
 # IDE & Editor Configurations
@@ -69,4 +100,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
-.streamlit/secrets.toml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
