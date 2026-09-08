@@ -230,8 +230,8 @@ User Query ──► [ NL2SQL Prompt ] ──► Generated T-SQL
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/AdvRAG.git
-cd AdvRAG
+git clone https://github.com/Afaque-Khan04/NL2SQL-Analytics-Platform.git
+cd NL2SQL-Analytics-Platform
 ```
 
 ### 2. Set Up Python Virtual Environment
