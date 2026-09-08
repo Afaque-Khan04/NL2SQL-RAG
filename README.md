@@ -101,9 +101,9 @@ The system implements a resilient circuit breaker (`services/llm_client.py`) tha
 
 | Tier | Provider & Model | Accuracy | Avg Latency | Rate Limit Profile | Role |
 |:---:|---|:---:|:---:|---|---|
-| **0** | **Groq** (`openai/gpt-oss-120b`) | **11 / 12 (91.7%)** | **18.54s** *(2.67s fast-path)* | High RPM / Zero rate limit errors | 🥇 **Primary Engine** |
-| **1** | **OpenRouter** (`nvidia/nemotron-3-ultra-550b-a55b:free`) | **11 / 12 (91.7%)** | 26.77s | Free tier (recommended 15s pacing) | 🥈 **Tier-1 Fallback** |
-| **2** | **NVIDIA NIM** (`minimaxai/minimax-m3`) | **3 / 12** *(10/12 w/ breaker)* | 35.06s *(8.89s fast-path)* | Strict ~4k TPM / 2–4 RPM limit | 🥉 **Tier-2 Fallback** |
+| **0** | **Groq** (`openai/gpt-oss-120b`) | **11 / 12 (91.7%)** | **7.54s** *(2.67s fast-path)* | High RPM / Zero rate limit errors | 🥇 **Primary Engine** |
+| **1** | **OpenRouter** (`nvidia/nemotron-3-ultra-550b-a55b:free`) | **11 / 12 (91.7%)** | 13.77s | Free tier (recommended 15s pacing) | 🥈 **Tier-1 Fallback** |
+| **2** | **NVIDIA NIM** (`minimaxai/minimax-m3`) | **3 / 12** *(10/12 w/ breaker)* | 22.06s *(8.89s fast-path)* | Strict ~4k TPM / 2–4 RPM limit | 🥉 **Tier-2 Fallback** |
 | **3** | **Google Gemini** (`gemini-3.7-flash`) | *Connected* | ~3.0s | 5 RPM & 20 RPD free tier cap | 🚨 **Emergency Failover** |
 
 ### Token Economics per Execution
