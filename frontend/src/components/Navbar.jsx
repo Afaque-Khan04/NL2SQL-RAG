@@ -44,7 +44,7 @@ export default function Navbar({ health, sidebarOpen, onToggleSidebar }) {
               : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
           }`}>
             <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
-            {isOnline ? 'FastAPI Connected' : 'API Offline'}
+            {isOnline ? 'API Connected' : 'API Offline'}
           </div>
 
           {/* Toggle Sidebar Button */}

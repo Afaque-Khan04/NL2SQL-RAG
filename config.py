@@ -52,7 +52,7 @@ class Settings(BaseSettings):
 
     # Application Settings
     API_HOST: str = "0.0.0.0"
-    API_PORT: int = 8000
+    API_PORT: int = 8100
 
     model_config = SettingsConfigDict(
         env_file=".env",

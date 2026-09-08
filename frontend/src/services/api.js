@@ -2,7 +2,7 @@
  * API client module for communicating with the FastAPI backend.
  */
 
-const BASE_URL = 'http://localhost:8000';
+const BASE_URL = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:8100';
 
 /**
  * Execute a natural language text query (independent or contextual follow-up).

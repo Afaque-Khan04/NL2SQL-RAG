@@ -104,3 +104,25 @@ $RECYCLE.BIN/
 *.ntvs*
 *.njsproj
 *.sln
+
+# ==========================================
+# Internal Blueprints, Context & Research Notes
+# ==========================================
+PROJECT_SUMMARY.md
+project_summary.md
+*project_summary*
+*PROJECT_SUMMARY*
+*blueprint*.md
+*architecture*.md
+*context*.md
+*.context*
+*notes*.md
+notes.txt
+*.scratch.*
+scratch/
+.scratch/
+.agents/
+.gemini/
+internal_docs/
+dev_notes/
+

@@ -9,12 +9,13 @@ export default defineConfig({
     tailwindcss()
   ],
   server: {
-    port: 5173,
+    port: 5100,
     proxy: {
-      '/query': 'http://localhost:8000',
-      '/query_audio': 'http://localhost:8000',
-      '/transcribe': 'http://localhost:8000',
-      '/health': 'http://localhost:8000'
+      '/query': 'http://127.0.0.1:8100',
+      '/query_audio': 'http://127.0.0.1:8100',
+      '/transcribe': 'http://127.0.0.1:8100',
+      '/health': 'http://127.0.0.1:8100',
+      '/session': 'http://127.0.0.1:8100'
     }
   }
 })
